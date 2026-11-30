@@ -75,6 +75,25 @@
       "updated": "Nov 2026"
     },
     {
+      "id": "orbit-hop",
+      "title": "Orbit Hop",
+      "shortName": "Orbit Hop",
+      "subtitle": "One-thumb space arcade: 100 levels across 10 galaxies",
+      "description": "Tap to launch off your planet and fly into the next one's orbit. Climb through 10 galaxies and 100 levels, with a boss at the end of each galaxy where the Void rises from below. Dodge asteroids, black holes, comets, laser gates and meteor showers. Ride ice, crumbling, wormhole and pulsar planets, and grab 10 power-ups like Shield, Magnet, Slow-Mo, Ghost and Warp. Earn 3 stars per level, collect 30 skins and 12 trails, buy upgrades, unlock 60 trophies, and chase 100% completion. Endless and Daily Challenge modes too. Works offline.",
+      "genre": "Arcade",
+      "version": "2.0",
+      "launch": "web",
+      "url": "games/orbit-hop/index.html",
+      "iconURL": "icons/orbit-hop.png",
+      "colors": [
+        "#FF5FB0",
+        "#07051A"
+      ],
+      "featured": true,
+      "landscape": false,
+      "updated": "Nov 2026"
+    },
+    {
       "id": "backrooms-unsighted",
       "title": "Backrooms Unsighted",
       "shortName": "Backrooms",

@@ -18,6 +18,7 @@ copy every time it opens, so adding or updating a game never needs an app rebuil
 | Next Level Pick-Em | `docs/games/next-level-pickem/` |
 | VBL Volleyball League | `docs/games/vbl/` |
 | RamPace Chess | `docs/games/rampace-chess/` |
+| Orbit Hop | `docs/games/orbit-hop/` |
 
 ---
 
