@@ -1,0 +1,49 @@
+/* BM27 v3.1 — Coach Life */
+#clPage .section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+#clPage .cl-new{background:linear-gradient(135deg,#ff2d55,#e4002b);color:#fff;font-weight:900;font-size:10px;letter-spacing:.14em;padding:5px 9px;border-radius:999px;white-space:nowrap}
+#clPage .card{margin-bottom:12px}
+#clPage h4{margin:0 0 10px;font-size:12px;letter-spacing:.16em;color:#fbbf24}
+.cl-hero{display:flex;gap:18px;align-items:center;background:linear-gradient(135deg,#1e293b,#0b1220)!important}
+.cl-lv{width:92px;height:92px;flex:0 0 92px;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(circle at 35% 30%,#fbbf24,#b45309);color:#111827;box-shadow:0 10px 30px rgba(251,191,36,.35)}
+.cl-lv b{font-size:38px;font-weight:900;line-height:1}.cl-lv span{font-size:10px;font-weight:900;letter-spacing:.16em}
+.cl-hero-main{flex:1;min-width:0}.cl-hero-main h2{margin:0 0 8px;font-style:italic;font-weight:900}
+.cl-bar{height:12px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin:6px 0}
+.cl-bar.big{height:16px;margin-bottom:14px}
+.cl-bar i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#fbbf24);border-radius:999px;transition:width .6s}
+.cl-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.cl-stats .card{margin:0;text-align:center;padding:12px}.cl-stats span{display:block;font-size:10px;font-weight:900;letter-spacing:.14em;color:#94a3b8}.cl-stats b{font-size:24px;font-weight:900}
+.cl-perks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.cl-perks>div{border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px;opacity:.55;display:grid;gap:3px}
+.cl-perks>div.on{opacity:1;border-color:#22c55e;background:rgba(34,197,94,.08)}
+.cl-perks span{font-size:12px;color:#cbd5e1}.cl-perks em{font-style:normal;font-size:10px;font-weight:900;letter-spacing:.12em;color:#fbbf24}
+.cl-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.cl-chips button{border:1px solid #334155;background:#0b1220;color:#fff;border-radius:999px;padding:7px 12px;font-weight:900;font-size:12px;cursor:pointer}
+.cl-chips button.on{background:#fbbf24;color:#111827;border-color:#fbbf24}
+.cl-mine{border-left:4px solid #fbbf24}
+.cl-table{width:100%;border-collapse:collapse;font-size:14px}
+.cl-table th{text-align:left;font-size:10px;letter-spacing:.12em;color:#94a3b8;padding:6px;border-bottom:1px solid rgba(255,255,255,.1)}
+.cl-table td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
+.cl-table tr.mine td{background:rgba(251,191,36,.12);font-weight:800}
+.cl-table em{font-style:normal;font-weight:900;font-size:12px;color:#64748b}.cl-table em.up{color:#22c55e}.cl-table em.dn{color:#ef4444}.cl-table em.new{color:#38bdf8}
+.clRowLogo{width:22px!important;height:22px!important;vertical-align:middle;margin-right:8px;object-fit:contain}
+.cl-grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.cl-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+.cl-grid3 .card,.cl-grid2 .card{margin:0}
+.cl-lead>div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05);align-items:center}
+.cl-lead span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cl-lead i{font-style:normal;color:#94a3b8;font-size:12px}.cl-lead b{font-weight:900;color:#fbbf24}
+.cl-poy{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,rgba(124,58,237,.25),#0b1220)!important}
+.cl-poy span{font-size:10px;font-weight:900;letter-spacing:.16em;color:#c4b5fd}.cl-poy h3{margin:2px 0}
+.clPoyLogo{width:56px!important;height:56px!important;object-fit:contain}
+.cl-goals{display:grid;gap:10px}
+.cl-goals .card{display:flex;align-items:center;gap:12px;margin:0}
+.cl-goals .card span{font-size:22px}.cl-goals .card b{flex:1}.cl-goals .card em{font-style:normal;font-weight:900;font-size:11px;letter-spacing:.1em;color:#fbbf24}
+.cl-goals .card.done{border-color:#22c55e;background:rgba(34,197,94,.08)}
+.cl-ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.cl-ach .card{margin:0;opacity:.5;display:grid;gap:4px;text-align:center}
+.cl-ach .card.on{opacity:1;border-color:#fbbf24;background:linear-gradient(160deg,rgba(251,191,36,.14),transparent)}
+.cl-ach span{font-size:26px}.cl-ach p{margin:0;font-size:12px;color:#94a3b8}.cl-ach em{font-style:normal;font-size:10px;color:#fbbf24;font-weight:800}
+.cl-shoot canvas{width:100%;height:auto;border-radius:14px;display:block;margin:10px 0;touch-action:none;cursor:pointer}
+.cl-shoot-top{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.cl-shoot-top label{display:grid;gap:4px;font-size:10px;font-weight:900;letter-spacing:.14em;color:#94a3b8;flex:1}
+.cl-shoot-top select{background:#0b1220;color:#fff;border:1px solid #334155;border-radius:10px;padding:9px;font-weight:800}
+@media (max-width:560px){.cl-hero{flex-direction:column;text-align:center}.cl-table{font-size:12.5px}.cl-table th:nth-child(4),.cl-table td:nth-child(4){display:none}}

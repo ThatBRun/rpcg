@@ -10,7 +10,7 @@ async function loadLocal(){let d=await db(),tx=d.transaction(STORE),st=tx.object
 async function migrateLegacy(){let raw;try{raw=localStorage.getItem(LEGACY)}catch{}if(!raw)return;try{let m=JSON.parse(raw)||{};for(const [n,v] of Object.entries(m))if(v)await put(n,v);localStorage.removeItem(LEGACY)}catch(e){console.warn('Legacy branding migration skipped',e)}}
 function logo(name){name=baseName(name);if(cache[name])return cache[name];return window.BM27Logos252?.svg?.(name)||''}
 function html(name,cls='bmLogo'){let n=baseName(name),src=logo(n),auth=mode()==='authentic'&&!!cache[n];return `<img class="${cls}" src="${src}" alt="${n} ${auth?'authentic':'BM27'} logo" data-brand-school="${n}">`}
-function refresh(){document.querySelectorAll('[data-brand-school]').forEach(img=>{img.src=logo(img.dataset.brandSchool)});document.querySelectorAll('.brandingModeState').forEach(x=>x.textContent=mode()==='authentic'?'AUTHENTIC LOGOS':'BM27 LOGOS')}
+function refresh(){document.querySelectorAll('[data-brand-school]').forEach(img=>{const v=logo(img.dataset.brandSchool);if(img.getAttribute('src')!==v)img.src=v});document.querySelectorAll('.brandingModeState').forEach(x=>x.textContent=mode()==='authentic'?'AUTHENTIC LOGOS':'BM27 LOGOS')}
 function setMode(m){localStorage.setItem(MODE,m);refresh()}
 async function absorbCloud(){if(!window.cloudGame?.signedIn)return {count:0,signedIn:false};let m=await window.cloudGame.loadBrandingLogos();if(m)for(const[n,v]of Object.entries(m))await put(n,v);refresh();return {count:Object.keys(m||{}).length,signedIn:true}}
 

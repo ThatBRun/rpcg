@@ -170,10 +170,28 @@ function hydrateDeviceSave(save){
 }
 window.BM27FastSave={compactSave:compactSaveForDevice,hydrateSave:hydrateDeviceSave,version:'2.7.12'};
 function loadSaves(){
+  try{if(persistDirty)persistNow()}catch{}
   try{
     const parsed=JSON.parse(BM27Storage.get('mshsaa_bm27_saves')||'[]');
     saves=Array.isArray(parsed)?parsed.map(hydrateDeviceSave):[]
   }catch{saves=[]}
+}
+function compactShell(save){
+  if(!save)return save;const schoolId=String(save.schoolId);
+  return{...save,teams:Array.isArray(save.teams)?save.teams.map(team=>{if(String(team.id)===schoolId)return team;const compact={...team};delete compact.roster;compact.rosterSeed=compact.rosterSeed||`${save.id}:${save.season}:${team.id}`;return compact}):save.teams,deviceSaveFormat:3};
+}
+// v3.1: saving is batched. Advancing a day used to re-pack and write the whole career
+// (several MB) immediately, which made every day take ~1s on PC and several seconds on phones.
+// Now the write happens once things settle (or instantly when you leave, switch apps or open saves).
+let persistDirty=false,persistTimer=0,persistLastOk=true;
+function persistNow(){
+  clearTimeout(persistTimer);persistTimer=0;persistDirty=false;
+  // stringify the shells directly — no extra deep clone of every save
+  const savesJson=JSON.stringify(saves.map(compactShell));
+  BM27Storage.remove('mshsaa_bm27_last_good_save');
+  const localOk=BM27Storage.set('mshsaa_bm27_saves',savesJson);
+  if(current)BM27Storage.set('mshsaa_bm27_last_good_save',JSON.stringify(compactShell(current)));
+  persistLastOk=localOk;return localOk
 }
 function persist(){
   if(current){
@@ -181,16 +199,14 @@ function persist(){
     const i=saves.findIndex(s=>String(s.id)===String(current.id));
     if(i>=0)saves[i]=current;else saves.push(current)
   }
-  // Write one compact device snapshot instead of serializing every AI roster several times.
-  const compactSaves=saves.map(compactSaveForDevice);
-  const savesJson=JSON.stringify(compactSaves);
-  // Remove an older oversized emergency copy before replacing it with the compact version.
-  BM27Storage.remove('mshsaa_bm27_last_good_save');
-  const localOk=BM27Storage.set('mshsaa_bm27_saves',savesJson);
-  if(current)BM27Storage.set('mshsaa_bm27_last_good_save',JSON.stringify(compactSaveForDevice(current)));
   window.cloudGame?.queueCurrentSave?.(current);
-  return localOk
+  persistDirty=true;clearTimeout(persistTimer);persistTimer=setTimeout(()=>{try{persistNow()}catch(e){console.warn('BM27 save failed',e)}},1200);
+  return persistLastOk
 }
+window.BM27FlushSave=()=>{if(persistDirty)return persistNow();return persistLastOk};
+addEventListener('pagehide',()=>{try{window.BM27FlushSave()}catch{}});
+addEventListener('beforeunload',()=>{try{window.BM27FlushSave()}catch{}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{window.BM27FlushSave()}catch{}});
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2200)}
 function renderLauncher(readLocal=true){if(readLocal)loadSaves();directory=dedupeSchoolList(directory);$('schoolSelect').innerHTML=directory.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${s.id}">${s.name}${s.mascot?' '+s.mascot:''} — Class ${s.class}, District ${s.district}</option>`).join('');$('saveList').innerHTML=saves.length?saves.map(s=>{const school=s.teams.find(t=>t.id===s.schoolId);return`<div class="save-card"><div class="school-swatch" style="background:${school.primary};color:${school.secondary}">${school.name.slice(0,2).toUpperCase()}</div><div><h3>${s.name}</h3><p>${school.name} • ${school.wins}-${school.losses} • ${s.rosterMode==='real'?'Real Rosters':'Generated'} • ${new Date(s.day).toLocaleDateString()}</p></div><div class="save-actions"><button class="primary" data-load="${s.id}">Play</button><button class="secondary" data-delete="${s.id}">Delete</button></div></div>`}).join(''):'<div class="card"><h3>No careers yet</h3><p class="muted">Create a save and take over a Missouri program.</p></div>';document.querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>openSave(b.dataset.load));document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{if(confirm('Delete this career permanently?')){const deletedId=b.dataset.delete;saves=saves.filter(s=>s.id!==deletedId);persist();window.cloudGame?.deleteSave(deletedId).catch(err=>toast('Cloud delete failed: '+err.message));renderLauncher()}})}
 function openSave(id){current=saves.find(s=>String(s.id)===String(id));if(!current){toast('That save could not be found. Refreshing saves…');window.cloudGame?.refreshSaves?.().then(()=>renderLauncher(false)).catch(()=>{});return}current.tournaments=current.tournaments||[];$('launcher').classList.add('hidden');$('game').classList.remove('hidden');renderAll()}
@@ -367,7 +383,7 @@ $('leagueForm').onsubmit=e=>{e.preventDefault();const type=$('leagueType').value
 // v1.0.1 manual save and reliability layer
 async function manualSaveGame(){
   if(!current)return toast('Open a career before saving.');
-  const localOk=persist();
+  persist();const localOk=persistNow();
   if(localOk===false)return toast('Device storage is full. Export a backup before making more changes.');
   // v2.7.12: Save is one action. Device backup happens immediately and, when signed in,
   // the exact same career save is pushed to the account automatically. No separate sync step.

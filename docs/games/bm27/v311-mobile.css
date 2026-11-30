@@ -1,0 +1,147 @@
+/* BM27 v3.1.1 — phone layout pass. Desktop is untouched: every rule here is inside a phone-size query. */
+
+/* ================= MAIN MENU ================= */
+@media (max-width:900px), (max-height:520px){
+  #rdMenu.k2-menu .k2-topbar{padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left))!important;min-height:0!important;gap:8px!important;flex-wrap:wrap!important;align-items:center!important}
+  #rdMenu .k2-brand img,#rdMenu .k2-brand .k2-logo,#rdMenu .k2-brand>:first-child{width:40px!important;height:40px!important}
+  #rdMenu .k2-brand b,#rdMenu .k2-brand strong,#rdMenu .k2-brand h1{font-size:20px!important;line-height:1.05!important}
+  #rdMenu .k2-brand small,#rdMenu .k2-brand span{font-size:10px!important;letter-spacing:.16em!important}
+  #rdMenu .k2-tabs{order:3;width:100%;display:flex!important;justify-content:space-between;gap:4px!important;margin:0!important}
+  #rdMenu .k2-tabs button{font-size:15px!important;padding:8px 6px!important;flex:1;min-height:40px}
+  #rdMenu .k2-account{font-size:12px!important;gap:6px!important}
+  /* the big preview text block is hidden on phones — every tile says what it is */
+  #rdMenu .k2-menu-info{display:none!important}
+  #rdMenu .k2-hints{display:none!important}
+  #rdMenu .v2713-menu-shell{position:fixed!important;inset:0!important;pointer-events:none}
+  html body.k2 #rdMenu #rdModes.k2-tiles{pointer-events:auto;position:fixed!important;left:0!important;right:0!important;top:var(--k2TopH,112px)!important;bottom:0!important;
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:clamp(120px,21vh,190px)!important;gap:10px!important;
+    padding:10px calc(12px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))!important;
+    overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;transform:none!important;margin:0!important;width:auto!important;height:auto!important;max-width:none!important;scroll-snap-type:none!important;align-content:start}
+  html body.k2 #rdMenu #rdModes.k2-tiles>button.k2-tile.k2-tile{width:auto!important;min-width:0!important;height:100%!important;min-height:0!important;max-height:none!important;flex-basis:auto!important;flex:none!important;margin:0!important;transform:none!important;border-radius:14px!important;scroll-snap-align:none!important}
+  html body.k2 #rdMenu #rdModes.k2-tiles>button.k2-tile.k2-tile.k2-big{grid-column:span 2}
+  html body.k2 #rdMenu #rdModes.k2-tiles>button.k2-tile.k2-tile .k2-label,html body.k2 #rdMenu #rdModes.k2-tiles>button.k2-tile.k2-tile [class*=label]{font-size:17px!important;left:12px!important;bottom:10px!important;right:8px!important;white-space:normal!important;line-height:1.05!important}
+  html body.k2 #rdMenu #rdModes.k2-tiles>button.k2-tile.k2-tile:active{filter:brightness(1.25);transform:scale(.98)!important}
+  #rdMenu .k2-ver{position:fixed!important;right:10px;bottom:calc(4px + env(safe-area-inset-bottom));font-size:10px!important;opacity:.6;z-index:3}
+}
+@media (orientation:landscape) and (max-height:520px){
+  #rdMenu .k2-tabs{order:0;width:auto;flex:1;justify-content:center}
+  #rdMenu .k2-tabs button{flex:0 0 auto;min-height:36px;padding:6px 14px!important}
+  html body.k2 #rdMenu #rdModes.k2-tiles{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-rows:clamp(100px,38vh,150px)!important}
+  html body.k2 #rdMenu #rdModes.k2-tiles>button.k2-tile.k2-tile.k2-big{grid-column:span 2}
+}
+
+/* ================= LAUNCHER (save slots / new career) ================= */
+@media (max-width:760px){
+  #launcher{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  #launcher .save-card,#launcher .saveRow,#saveList>*{flex-wrap:wrap!important}
+  #launcher button,#launcher select,#launcher input{min-height:44px;font-size:16px!important}
+  dialog{max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;overflow:auto!important;margin:auto!important;box-sizing:border-box}
+  dialog form,dialog .dialog-body{max-width:100%!important}
+  dialog input,dialog select,dialog textarea{font-size:16px!important} /* stops iOS zooming into fields */
+}
+
+/* ================= IN-GAME HUB ================= */
+@media (max-width:900px){
+  #game header.topbar,#game .topbar{flex-wrap:wrap!important;gap:6px!important;padding:calc(6px + env(safe-area-inset-top)) 10px 6px!important}
+  #game .topbar #pageTitle{font-size:20px!important;width:100%;order:-1}
+  #game .topbar button{min-height:40px;padding:8px 10px!important;font-size:12px!important}
+  #k2HubGroups,#k2HubSub{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:6px!important;padding:4px 10px!important;scroll-padding:10px}
+  #k2HubGroups::-webkit-scrollbar,#k2HubSub::-webkit-scrollbar{display:none}
+  #k2HubGroups button,#k2HubSub button{flex:0 0 auto!important;white-space:nowrap!important;min-height:40px;font-size:13px!important;padding:8px 12px!important}
+  #k2HubGroups .k2-btn-hint{display:none!important}
+  #game main{padding-left:10px!important;padding-right:10px!important;padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
+  #game .card{padding:12px!important}
+  #game table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+  #game .k2-hud{flex-wrap:wrap!important;gap:8px!important}
+  #game .k2-hud-stats{width:100%;justify-content:space-between!important}
+  #teamHero h1{font-size:28px!important}
+  #game button,#game select{touch-action:manipulation}
+}
+@media (max-width:900px){ #game .k2-hub-groups .k2-btn-hint, .k2-btn-hint{display:none!important} }
+
+/* ================= PLAY NOW controller (bigger, comfier, never covers the score) ================= */
+@media (pointer:coarse){
+  #pn300 .pn3-stickzone{width:50%!important;height:72%!important}
+  #pn300 .pn3-base{width:150px!important;height:150px!important;margin:-75px 0 0 -75px!important;transform:translateY(75px)}
+  #pn300 .pn3-stickzone.on .pn3-base{transform:none}
+  #pn300 .pn3-knob{width:70px!important;height:70px!important;margin:-35px 0 0 -35px!important}
+  #pn300 .pn3-btns{width:262px!important;height:224px!important;right:calc(10px + env(safe-area-inset-right))!important;bottom:calc(10px + env(safe-area-inset-bottom))!important}
+  #pn300 .b-shoot{width:118px!important;height:118px!important}
+  #pn300 .b-pass{width:84px!important;height:84px!important;right:126px!important;bottom:6px!important}
+  #pn300 .b-move{width:84px!important;height:84px!important;right:18px!important;bottom:126px!important}
+  #pn300 .b-sprint{width:70px!important;height:70px!important;right:160px!important;bottom:104px!important}
+  #pn300 .pn3-b{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+}
+@media (pointer:coarse) and (max-height:430px){
+  #pn300 .pn3-btns{transform:scale(.84);transform-origin:right bottom}
+  #pn300 .pn3-base{width:128px!important;height:128px!important;margin:-64px 0 0 -64px!important;transform:translateY(64px)}
+  #pn300 .pn3-feed{display:none}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  #pn300 .pn3-btns{transform:scale(.9);transform-origin:right bottom}
+}
+
+/* ================= Coach Life / Locker Room on phones ================= */
+@media (max-width:640px){
+  #clPage .section-head,#lrPage .section-head{flex-direction:column}
+  .cl-shoot canvas{margin:8px -6px;width:calc(100% + 12px)}
+  .cl-stats{grid-template-columns:repeat(2,1fr)!important}
+}
+
+/* ================= IN-GAME HEADER: one compact sticky row, Advance Day always reachable ================= */
+@media (max-width:900px), (max-height:520px){
+  html body.k2 #game.k2-game main>header{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:6px!important;
+    padding:calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left))!important;min-height:0!important;position:sticky!important;top:0!important;z-index:50!important;background:rgba(5,7,13,.96)!important;backdrop-filter:blur(8px)}
+  html body.k2 #game.k2-game main>header #menuBtn{display:none!important}
+  html body.k2 #game.k2-game main>header #rdGameMenuBtn{flex:0 0 auto;min-height:40px;padding:6px 10px!important;font-size:0!important;line-height:1}
+  html body.k2 #game.k2-game main>header #rdGameMenuBtn::before{content:'‹ MENU';font-size:13px;font-weight:900;letter-spacing:.04em}
+  html body.k2 #game.k2-game main>header>div:not(.header-actions){flex:1 1 auto;min-width:0}
+  html body.k2 #game.k2-game main>header .eyebrow{display:none!important}
+  html body.k2 #game.k2-game #pageTitle{font-size:18px!important;line-height:1.1!important;margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:auto!important;order:0!important}
+  html body.k2 #game.k2-game main>header .header-actions{grid-column:auto!important;display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:6px!important;margin:0!important;flex:0 0 auto;width:auto!important}
+  html body.k2 #game.k2-game .header-actions #currentDate,html body.k2 #game.k2-game .header-actions [data-open-updates],html body.k2 #game.k2-game .header-actions #installAppHeaderBtn{display:none!important}
+  html body.k2 #game.k2-game main>header .header-actions>#saveStatusPill{flex:0 0 12px!important;font-size:0!important;padding:0!important;width:12px;height:12px;min-width:12px;border-radius:50%;background:#22c55e!important;border:0!important}
+  html body.k2 #game.k2-game .header-actions #saveStatusPill[data-state=saving],html body.k2 #game.k2-game .header-actions #saveStatusPill[data-state=error]{background:#f59e0b!important}
+  html body.k2 #game.k2-game main>header .header-actions>button{width:auto!important;min-height:40px!important;padding:6px 10px!important;font-size:12px!important;white-space:nowrap}
+  html body.k2 #game.k2-game .header-actions>#advanceBtn{grid-column:auto!important;padding:6px 14px!important;font-size:13px!important}
+  /* team banner: smaller so content starts on the first screen */
+  html body.k2 #game.k2-game .k2-hud{padding:10px 12px!important;min-height:0!important;gap:8px!important}
+  html body.k2 #game.k2-game .k2-hud-logo img,html body.k2 #game.k2-game .k2-hud-logo .k2HudLogo{width:44px!important;height:44px!important}
+  html body.k2 #game.k2-game .k2-hud-main b,html body.k2 #game.k2-game .k2-hud-main h1,html body.k2 #game.k2-game .k2-hud-main strong{font-size:22px!important;line-height:1.05!important}
+  html body.k2 #game.k2-game .k2-hud-stats b{font-size:20px!important}
+  html body.k2 #game.k2-game .k2-hud-stats span{font-size:9px!important}
+  html body.k2 #game.k2-game .k2-ovr{font-size:20px!important;padding:2px 8px!important}
+}
+@media (orientation:landscape) and (max-height:520px){
+  html body.k2 #game.k2-game .k2-hud{flex-wrap:nowrap!important}
+  html body.k2 #game.k2-game .k2-hud-stats{width:auto!important;gap:18px!important}
+}
+@media (max-width:560px){
+  html body.k2 #game.k2-game main>header>div:not(.header-actions){display:none!important}
+  html body.k2 #game.k2-game main>header .header-actions{margin-left:auto!important}
+}
+@media (max-width:900px), (max-height:520px){
+  html body.k2 #game.k2-game main>header .header-actions>#saveStatusPill{height:12px!important;min-height:12px!important;max-height:12px!important;align-self:center!important;clip-path:none!important}
+}
+
+/* ===== Play Now: joystick rests fully on screen; centers under your thumb when touched ===== */
+@media (pointer:coarse){
+  html body #pn300 .pn3-stickzone:not(.on) .pn3-base{left:calc(22px + env(safe-area-inset-left))!important;bottom:calc(22px + env(safe-area-inset-bottom))!important;top:auto!important;margin:0!important;transform:none!important;opacity:.75}
+  html body #pn300 .pn3-stickzone.on .pn3-base{bottom:auto!important;margin:-75px 0 0 -75px!important;opacity:1}
+  html body #pn300 .pn3-stickzone>span{left:calc(62px + env(safe-area-inset-left))!important;bottom:calc(8px + env(safe-area-inset-bottom))!important}
+}
+@media (pointer:coarse) and (max-height:430px){
+  html body #pn300 .pn3-stickzone.on .pn3-base{margin:-64px 0 0 -64px!important}
+}
+/* ===== Play Now matchup screen on short landscape phones: one slim settings row ===== */
+@media (max-height:560px) and (orientation:landscape){
+  #pn300.select .pn3-setup{padding:6px 10px calc(6px + env(safe-area-inset-bottom))!important;gap:6px!important;align-items:center!important;background:#020409!important}
+  #pn300.select .pn3-setup label{font-size:0!important;gap:0!important}
+  #pn300.select .pn3-setup select{font-size:13px!important;padding:6px 8px!important;min-height:38px}
+  #pn300.select .pn3-go{padding:8px 18px!important;font-size:15px!important;min-height:40px}
+  #pn300.select .pn3-match{padding:4px 10px!important}
+  #pn300.select .pn3-card{padding:8px 12px!important}
+  #pn300.select .pn3-filter{padding:4px 0!important}
+  #pn300.select .pn3-filter>span{display:none}
+  #pn300.select .pn3-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important}
+}
