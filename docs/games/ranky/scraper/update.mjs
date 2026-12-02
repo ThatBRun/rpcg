@@ -143,7 +143,7 @@ for (const [alg, sportName] of Object.entries(CONFIG.sports)) {
   const recs = records[alg] || previous?.sports?.[alg]?.records || [];
   for (const r of recs) {
     const t = teams[r.s] ||= { s: r.s, name: r.name, cls: r.cls, dist: r.dist, year: null, games: [] };
-    t.name = r.name || t.name; t.cls = r.cls ?? t.cls; t.dist = r.dist ?? t.dist;
+    t.name = r.name || t.name; t.cls = r.cls ?? t.cls; t.dist = r.dist ?? t.dist; if (r.logo) t.logo = r.logo;
   }
   if (!Object.keys(teams).length) continue;
   // rankings: MSHSAA's own points when the sport has them, otherwise Ranky's formula

@@ -221,7 +221,8 @@ export function parseSeasonRecords(html) {
     const id = decode(sc.raw).match(/[?&]s=(\d+)/i);
     if (!id || !sc.text) continue;
     const num = i => (i >= 0 && cells[i] && cells[i].text !== '') ? Number(cells[i].text.replace(/[^\d.-]/g, '')) : null;
-    out.push({ s: +id[1], name: sc.text, cls: idx.cls >= 0 ? cells[idx.cls]?.text || null : null, dist: num(idx.dist), w: num(idx.w), l: num(idx.l), t: num(idx.t), pts: num(idx.pts), pf: num(idx.pf), pa: num(idx.pa) });
+    const logo = (decode(sc.raw).match(/<img[^>]*src=["']([^"']*\/Logos\/[^"']*)["']/i) || [])[1] || null;
+    out.push({ s: +id[1], name: sc.text, logo: logo ? new URL(logo, 'https://www.mshsaa.org/').href : null, cls: idx.cls >= 0 ? cells[idx.cls]?.text || null : null, dist: num(idx.dist), w: num(idx.w), l: num(idx.l), t: num(idx.t), pts: num(idx.pts), pf: num(idx.pf), pa: num(idx.pa) });
   }
   const seen = new Set();
   return out.filter(r => !seen.has(r.s) && seen.add(r.s));
