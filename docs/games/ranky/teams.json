@@ -1,0 +1,25 @@
+{
+  "_help": "Ranky finds every school on its own from MSHSAA's season records for each sport below, then checks schedules a few hundred pages an hour (game-day teams first) and the daily scoreboards for yesterday, today and tomorrow. To add a school MSHSAA doesn't list yet, add {\"s\": id} to schools (id is the s= number in its MSHSAA address).",
+  "contact": "github.com/ThatBRun/rpcg",
+  "followOpponents": true,
+  "maxTeamsPerSport": 150,
+  "sports": {
+    "19": "Football",
+    "21": "8-Man Football",
+    "5": "Boys Basketball",
+    "6": "Girls Basketball",
+    "33": "Boys Soccer",
+    "34": "Girls Soccer",
+    "57": "Girls Volleyball",
+    "56": "Boys Volleyball",
+    "3": "Baseball",
+    "66": "Baseball (Fall)",
+    "68": "Softball",
+    "38": "Softball (Fall)",
+    "48": "Boys Tennis",
+    "49": "Girls Tennis",
+    "87": "Stunt"
+  },
+  "schools": [],
+  "maxPagesPerRun": 550
+}
