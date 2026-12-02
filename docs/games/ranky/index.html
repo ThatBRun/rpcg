@@ -60,6 +60,11 @@ h2 small{font:500 13px Barlow,sans-serif;color:var(--mute)}
 .gmeta{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
 .ev{font-size:12px;color:var(--yel);margin-top:6px}
 .gmeta .fin{color:var(--org);font-weight:700;letter-spacing:.03em}
+.lg{width:24px;height:24px;object-fit:contain;flex:none;margin-right:8px;vertical-align:middle}
+.gt .nm{display:flex;align-items:center}
+.av .lgA{width:36px;height:36px;object-fit:contain}
+.ladder .lgR{width:30px;height:30px;object-fit:contain;flex:none}
+.th .lgT{width:64px;height:64px;object-fit:contain;float:left;margin:6px 12px 0 0}
 .rk{display:inline-grid;place-items:center;min-width:24px;height:20px;padding:0 5px;border-radius:6px;background:var(--card2);font:700 12px "Barlow Condensed",sans-serif;color:var(--yel);margin-right:2px}
 .ladder .row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
 .ladder .pos{font:800 30px/1 "Barlow Condensed",sans-serif;width:40px;text-align:center;color:var(--mute)}
@@ -94,6 +99,7 @@ nav button.on{color:var(--yel)}
 .th .x{float:right;width:40px;height:40px;border-radius:12px;background:var(--card2);font-size:18px}
 .th h3{font:800 34px/1 "Barlow Condensed",sans-serif;margin-top:6px}
 .th .sub{color:var(--mute);font-size:14px;margin-top:4px}
+.th .stats{clear:both}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
 .stats div{background:var(--card);border-radius:12px;padding:10px 6px;text-align:center}
 .stats b{display:block;font:800 24px/1 "Barlow Condensed",sans-serif;color:var(--yel)}
@@ -150,11 +156,13 @@ const fmtDay=d=>dObj(d).toLocaleDateString(undefined,{weekday:'short'});
 const fmtMD=d=>dObj(d).toLocaleDateString(undefined,{month:'short',day:'numeric'});
 function ago(iso){const m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)return'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<48)return h+' hr ago';return Math.round(h/24)+' days ago'}
 
-const SPORT={};
+const SPORT={};let LOGOS={};
+const logo=(s,cls='lg')=>s&&LOGOS[s]?`<img class="${cls}" src="logos/${encodeURIComponent(s)}.png" alt="" loading="lazy" onerror="this.remove()">`:'';
 async function getJSON(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
 async function load(){
   try{
     DATA=await getJSON('data/ranky.json');
+    try{LOGOS=await getJSON('logos/index.json')}catch(e){LOGOS={}}
     const keys=(DATA.order||Object.keys(DATA.sports||{})).filter(k=>DATA.sports?.[k]);
     if(!keys.includes(st.sport))st.sport=keys[0]||null;
     if(DATA.split){for(const k of Object.keys(SPORT))delete SPORT[k];if(st.sport)await loadSport(st.sport)}
@@ -212,7 +220,7 @@ function render(){
 function gameCard(g){
   const fol=isF(g.home.s)||isF(g.away.s);
   const line=(x,o)=>{const w=g.final&&x.score>o.score,l=g.final&&x.score<o.score,r=x.s&&rankOf(x.s);
-    return `<div class="gt ${w?'w':l?'l':''}" ${x.s&&teamOf(x.s)?`data-team="${x.s}"`:''}><div class="nm">${r?`<span class="rk">${r.rank}</span>`:''}${esc(x.name)}${isF(x.s)?' <span style="color:var(--yel)">★</span>':''}</div><div class="sc">${g.final?x.score:''}</div></div>`};
+    return `<div class="gt ${w?'w':l?'l':''}" ${x.s&&teamOf(x.s)?`data-team="${x.s}"`:''}><div class="nm">${r?`<span class="rk">${r.rank}</span>`:''}${logo(x.s)}${esc(x.name)}${isF(x.s)?' <span style="color:var(--yel)">★</span>':''}</div><div class="sc">${g.final?x.score:''}</div></div>`};
   return `<div class="game ${fol?'fol':''}">${line(g.away,g.home)}${line(g.home,g.away)}
   <div class="gmeta"><span>${g.final?'<span class="fin">FINAL</span>':esc(g.time||'TBD')}</span><span>${g.location?esc(g.location):g.neutral?'':'at '+esc(g.home.name)}</span></div>${g.event?`<div class="ev">${esc(g.event)}</div>`:''}</div>`;
 }
@@ -233,7 +241,7 @@ function teamTile(t){
   const next=t.games.find(g=>g.us==null&&g.opp&&g.date>=today());
   const last=[...t.games].reverse().find(g=>g.us!=null);
   const line=last?`${last.result} ${last.us}-${last.them} vs ${last.opp}`:next?`Next: ${fmtMD(next.date)} vs ${next.opp}`:`Class ${t.cls??'?'} · District ${t.dist??'?'}`;
-  return `<div class="tile" data-team="${t.s}"><div class="av">${esc((t.name||'?')[0])}</div><div class="tx"><b>${esc(t.name)}</b><span>${esc(line)}</span></div>
+  return `<div class="tile" data-team="${t.s}"><div class="av">${logo(t.s,'lgA')||esc((t.name||'?')[0])}</div><div class="tx"><b>${esc(t.name)}</b><span>${esc(line)}</span></div>
   <div class="big">${r.w}-${r.l}${r.t?'-'+r.t:''}<small>${r.rank?'#'+r.rank:'unranked'}</small></div>
   <button class="star ${isF(t.s)?'on':''}" data-star="${t.s}" aria-label="Follow ${esc(t.name)}">${isF(t.s)?'★':'☆'}</button></div>`;
 }
@@ -252,7 +260,7 @@ function rankings(){
   const rows=(S.rankings||[]).filter(r=>r.gp>0&&(st.cls==='All'||teamOf(r.s)?.cls===st.cls));
   return `<div class="seg">${classes.map(c=>`<button class="${c===st.cls?'on':''}" data-cls="${esc(c)}">${c==='All'?'All classes':'Class '+esc(c)}</button>`).join('')}</div>
   <h2>Ranky ${esc(S.name)} rankings<small>${rows.length} teams</small></h2>
-  ${rows.length?`<div class="ladder">${rows.map((r,i)=>{const t=teamOf(r.s);return `<div class="row" data-team="${r.s}"><div class="pos">${i+1}</div><div class="tm"><b>${esc(t?.name)}${isF(r.s)?' <span style="color:var(--yel)">★</span>':''}</b><span>${r.w}-${r.l}${r.t?'-'+r.t:''} · Class ${esc(t?.cls??'?')} Dist ${esc(t?.dist??'?')}</span></div><div class="pts">${r.pts.toFixed(2)}<small>pts</small></div></div>`}).join('')}</div>
+  ${rows.length?`<div class="ladder">${rows.map((r,i)=>{const t=teamOf(r.s);return `<div class="row" data-team="${r.s}"><div class="pos">${i+1}</div>${logo(r.s,'lgR')}<div class="tm"><b>${esc(t?.name)}${isF(r.s)?' <span style="color:var(--yel)">★</span>':''}</b><span>${r.w}-${r.l}${r.t?'-'+r.t:''} · Class ${esc(t?.cls??'?')} Dist ${esc(t?.dist??'?')}</span></div><div class="pts">${r.pts.toFixed(2)}<small>pts</small></div></div>`}).join('')}</div>
   <p class="note" style="padding:12px 4px 0">${rows[0]?.official?'Points are MSHSAA\'s official district points from its season records page.':'This sport has no MSHSAA points, so Ranky ranks by win %, then its own points'}. Ranky's own points use MSHSAA's football district formula (20 per win, 10 per loss, +10 per class played up, margin capped at ±13, plus strength of schedule), using every game Ranky tracks.</p>`:'<div class="empty"><b>No results yet</b>Rankings start after the first scores come in.</div>'}`;
 }
 function brackets(){
@@ -273,7 +281,7 @@ function openTeam(s){
   const t=teamOf(s);if(!t)return;const r=rankOf(s)||{w:0,l:0,t:0,pf:0,pa:0,gp:0};
   const bg=document.createElement('div');bg.className='sheet-bg';
   const draw=()=>{bg.innerHTML=`<div class="sheet" role="dialog" aria-label="${esc(t.name)}"><div class="th"><button class="x" aria-label="Close">✕</button>
-    <div style="color:var(--org);font-weight:700;font-size:13px">${esc(sp().name)} · ${esc(t.year||'')}</div><h3>${esc(t.name)}</h3>
+    <div style="color:var(--org);font-weight:700;font-size:13px">${esc(sp().name)} · ${esc(t.year||'')}</div>${logo(s,'lgT')}<h3>${esc(t.name)}</h3>
     <div class="sub">Class ${esc(t.cls??'?')} · District ${esc(t.dist??'?')}</div>
     <div class="stats"><div><b>${r.w}-${r.l}${r.t?'-'+r.t:''}</b><span>Record</span></div><div><b>${r.rank?'#'+r.rank:'—'}</b><span>Ranky</span></div><div><b>${r.gp?r.pts.toFixed(1):'—'}</b><span>Points</span></div><div><b>${r.gp?Math.round((r.pf-r.pa)/r.gp):'—'}</b><span>Avg margin</span></div></div>
     <button class="fbtn ${isF(s)?'on':''}" id="fb">${isF(s)?'★ Following':'☆ Follow'}</button></div>
