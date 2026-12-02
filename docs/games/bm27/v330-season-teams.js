@@ -31,8 +31,9 @@ function squeeze(games,from,end,minGap,stretch){
     if(d>end)d.setTime(end.getTime());if(d.toISOString()!==new Date(g.date).toISOString()){g.date=d.toISOString();n++}prev=d.getTime()}
   return n}
 let known=new Map();   // save id -> ids of your games already seen (to catch games added after the deadline)
+const off=s=>s?.v340?.settings?.feb25===false;
 function enforce(s=save()){
-  if(!s)return;const end=endOf(s),today=new Date(s.day),eng=window.BM27SeasonEngine?.state?.(s);
+  if(!s||off(s))return;const end=endOf(s),today=new Date(s.day),eng=window.BM27SeasonEngine?.state?.(s);
   const sched=s.schedule||[];const seen=known.get(s.id);let removed=0,moved=0;
   // 0) once a season: spread the remaining regular season out so the last games are played on Feb 25
   const regU=g=>!g.played&&!g.tournamentId&&!isPost(g,s);
@@ -62,9 +63,9 @@ function enforce(s=save()){
   return {moved,removed};
 }
 // date pickers: can't pick past Feb 25; forms with a later date (or anything once it has passed) are stopped
-function capInputs(){const s=save();if(!s)return;const k=endKey(s);
+function capInputs(){const s=save();if(!s)return;if(off(s)){document.querySelectorAll('input[type="date"][max]').forEach(i=>i.removeAttribute('max'));return}const k=endKey(s);
   document.querySelectorAll('input[type="date"]').forEach(i=>{if(i.max!==k)i.max=k;if(i.value&&i.value>k){i.value=k}})}
-function blocked(root){const s=save();if(!s||!root)return false;const dates=[...root.querySelectorAll('input[type="date"]')];if(!dates.length)return false;
+function blocked(root){const s=save();if(!s||!root||off(s))return false;const dates=[...root.querySelectorAll('input[type="date"]')];if(!dates.length)return false;
   const k=endKey(s);if(new Date(s.day)>endOf(s))return'The regular season ended Feb 25 — no more games or tournaments can be added.';
   if(dates.some(i=>i.value&&i.value>k))return`The regular season ends Feb 25 — pick a date on or before ${fmt(endOf(s))}.`;return false}
 const isCancel=b=>!!b&&(/cancel|close/i.test(b.value||'')||b.classList?.contains('icon-btn')||b.formNoValidate);
@@ -84,7 +85,7 @@ function link(t){return t?`<a href="#" class="v330-link" data-team="${esc(t.id)}
 function ensureShell(){const main=document.querySelector('#game main'),nav=document.querySelector('#sidebar nav');if(!main||!nav)return false;
   if(!$('v330Nav')){const b=document.createElement('button');b.type='button';b.className='nav';b.id='v330Nav';b.textContent='Teams';b.onclick=()=>open(null);nav.appendChild(b);try{window.BM27V280?.addGroup?.('teams330','TEAMS',['v330Nav'])}catch{}}
   if(!$('v330Page')){const sec=document.createElement('section');sec.id='v330Page';sec.className='page';main.appendChild(sec)}return true}
-function open(id){if(!save())return;ensureShell();viewId=id;document.querySelectorAll('#game .nav').forEach(x=>x.classList.toggle('active',x.id==='v330Nav'));document.querySelectorAll('#game .page').forEach(p=>p.classList.remove('active'));$('v330Page').classList.add('active');if($('pageTitle'))$('pageTitle').textContent='Teams';render();window.scrollTo({top:0})}
+function open(id){if(!save())return;ensureShell();viewId=id;window.BM27V330.viewing=id||null;document.querySelectorAll('#game .nav').forEach(x=>x.classList.toggle('active',x.id==='v330Nav'));document.querySelectorAll('#game .page').forEach(p=>p.classList.remove('active'));$('v330Page').classList.add('active');if($('pageTitle'))$('pageTitle').textContent='Teams';render();window.scrollTo({top:0})}
 function render(){const s=save(),host=$('v330Page');if(!s||!host)return;const t=viewId&&s.teams.find(x=>eq(x.id,viewId));host.innerHTML=t?detail(t,s):list(s);wire(s)}
 function list(s){const teams=s.teams.filter(mo);const confs=[...new Set(teams.map(t=>t.conference||'Independent'))].sort();
   const q=filt.q.toLowerCase();const rows=teams.filter(t=>(!q||String(t.name).toLowerCase().includes(q))&&(!filt.cls||eq(t.class,filt.cls))&&(!filt.conf||(t.conference||'Independent')===filt.conf)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
@@ -103,7 +104,7 @@ function wire(s){const h=$('v330Page');if(!h)return;
   h.querySelector('#v330C')?.addEventListener('change',e=>{filt.cls=e.target.value;render()});
   h.querySelector('#v330F')?.addEventListener('change',e=>{filt.conf=e.target.value;render()})}
 // click any team row/link (Teams list, Conference table, scouting schedules) -> scouting report
-document.addEventListener('click',e=>{const el=e.target.closest?.('[data-team]');if(el&&el.closest('#v330Page,#v320Page')){e.preventDefault();open(el.dataset.team);return}
+document.addEventListener('click',e=>{if(!e.target.closest?.('#v330Page'))try{window.BM27V330.viewing=$('v330Page')?.classList.contains('active')?window.BM27V330.viewing:null}catch{}const el=e.target.closest?.('[data-team]');if(el&&el.closest('#v330Page,#v320Page')){e.preventDefault();open(el.dataset.team);return}
   const row=e.target.closest?.('#v320Page tbody tr, #standingsPage tbody tr, #standings tbody tr');if(!row)return;const s=save();if(!s)return;
   const txt=row.textContent;const t=s.teams.filter(mo).filter(x=>txt.includes(x.name)).sort((a,b)=>b.name.length-a.name.length)[0];if(t){e.preventDefault();open(t.id)}});
 
