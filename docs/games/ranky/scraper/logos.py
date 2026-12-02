@@ -14,6 +14,7 @@ DATA = os.path.join(ROOT, 'data')
 OUT = os.path.join(ROOT, 'logos')
 SIZE = 96          # longest side, in pixels
 TOL = 60           # how far from the background colour a pixel can be and still count as background
+VERSION = '#2'     # bump to redo every logo after changing the background removal
 UA = 'Mozilla/5.0 (compatible; RankyBot/1.0; RamPaceCorp; github.com/ThatBRun/rpcg)'
 
 
@@ -30,11 +31,15 @@ def clear_background(img):
     opaque = [p for p in border if p[3] > 200]
     if len(opaque) < len(border) * 0.5:
         return img  # already has a transparent background
-    # background colour = average of the light border pixels; only light backgrounds are removed
+    # background colour: the light border colour (white boxes), or any single solid border colour (black, red... boxes)
     light = [p for p in opaque if min(p[:3]) > 200]
-    if len(light) < len(opaque) * 0.5:
-        return img
-    bg = tuple(sum(p[i] for p in light) / len(light) for i in range(3))
+    if len(light) >= len(opaque) * 0.5:
+        bg = tuple(sum(p[i] for p in light) / len(light) for i in range(3))
+    else:
+        mean = tuple(sum(p[i] for p in opaque) / len(opaque) for i in range(3))
+        if sum(1 for p in opaque if dist(p, mean) < 40) < len(opaque) * 0.85:
+            return img  # border isn't one solid colour, so the logo itself touches the edge
+        bg = mean
     seen = bytearray(w * h)
     q = deque()
     for x in range(w):
@@ -112,7 +117,7 @@ def main():
         for t in (sport.get('teams') or {}).values():
             if t.get('logo') and str(t['s']) not in wanted:
                 wanted[str(t['s'])] = t['logo']
-    todo = [(s, u) for s, u in wanted.items() if index.get(s) != u or not os.path.exists(os.path.join(OUT, s + '.png'))]
+    todo = [(s, u) for s, u in wanted.items() if index.get(s) != u + VERSION or not os.path.exists(os.path.join(OUT, s + '.png'))]
     limit = int(os.environ.get('RANKY_LOGO_LIMIT', '1500'))
     print(f'{len(wanted)} schools with logos, {len(todo)} to fetch (doing up to {limit})')
     done = 0
@@ -129,7 +134,7 @@ def main():
         try:
             img = trim_and_size(clear_background(Image.open(io.BytesIO(raw))))
             img.save(os.path.join(OUT, s + '.png'), optimize=True)
-            index[s] = url
+            index[s] = url + VERSION
             done += 1
         except Exception as e:
             print(f'  ! {s}: {e}')
