@@ -52,6 +52,12 @@ async function getUrl(url, tag) {
 let previous = null;
 try { previous = JSON.parse(await readFile(OUT, 'utf8')); } catch {}
 if (previous?.sample) previous = null;
+if (previous && previous.split) {
+  // ranky.json is a small index; each sport lives in data/<alg>.json
+  for (const alg of Object.keys(previous.sports || {})) {
+    try { previous.sports[alg] = JSON.parse(await readFile(join(ROOT, 'data', `${alg}.json`), 'utf8')); } catch { delete previous.sports[alg]; }
+  }
+}
 const STATE = join(ROOT, 'data', 'state.json');
 let state = {};
 try { state = JSON.parse(await readFile(STATE, 'utf8')); } catch {}
@@ -129,7 +135,7 @@ for (const { alg, s } of todo) {
 }
 
 // 3) merge with last run's data and re-rank
-const data = { updated: previous?.updated || new Date().toISOString(), sample: false, source: 'mshsaa.org public schedules and season records', order: Object.keys(CONFIG.sports), sports: {} };
+const data = { updated: previous?.updated || new Date().toISOString(), sample: false, source: 'mshsaa.org public schedules and season records', order: (CONFIG.order || Object.keys(CONFIG.sports)).filter(k => CONFIG.sports[k]), sports: {} };
 for (const [alg, sportName] of Object.entries(CONFIG.sports)) {
   const teams = { ...(previous?.sports?.[alg]?.teams || {}) };
   for (const s of Object.keys(teams)) if (state[alg]?.[s]?.none && !(records[alg] || []).some(r => r.s === +s)) delete teams[s];
@@ -179,5 +185,12 @@ if (previous && JSON.stringify(previous.sports) === JSON.stringify(data.sports))
   process.exit(0);
 }
 data.updated = new Date().toISOString();
-await writeFile(OUT, JSON.stringify(data));
-console.log(`Wrote ${OUT}`);
+// one small index for the app, plus one file per sport so phones only download the sport they open
+const index = { updated: data.updated, sample: false, split: true, source: data.source, order: data.order.filter(k => data.sports[k]), sports: {} };
+for (const [alg, sp] of Object.entries(data.sports)) {
+  index.sports[alg] = { name: sp.name, teams: Object.keys(sp.teams).length };
+  const changed = JSON.stringify(previous?.sports?.[alg]) !== JSON.stringify(sp);
+  if (changed || !previous?.split) await writeFile(join(ROOT, 'data', `${alg}.json`), JSON.stringify(sp));
+}
+await writeFile(OUT, JSON.stringify(index));
+console.log(`Wrote ${OUT} and ${Object.keys(data.sports).length} sport files`);
