@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ranky">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Ranky</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: Friday-night stadium scoreboard, loud but tidy
+   IDEA: a scoreboard and a standings board you carry in your pocket
+   PICTURE: the score cards and ranking ladder are the picture, big yellow numerals
+   COLOUR and TYPE: black field, orange #ff6a00 accent, yellow #ffc400 scores; Barlow Condensed + Barlow
+   LAYOUT: sticky header with sport chips, one column of cards, bottom tab bar */
+:root{color-scheme:dark;--bg:#0b0b0c;--card:#161618;--card2:#1f1f22;--line:#2a2a2e;--ink:#f6f3ee;--mute:#9a958c;--org:#ff6a00;--yel:#ffc400;--win:#ffc400;--loss:#6f6a63}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit;font-size:16px;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;width:100%}
+input:focus-visible,button:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+.cond{font-family:"Barlow Condensed",Barlow,sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(11,11,12,.94);backdrop-filter:blur(12px);padding:calc(10px + env(safe-area-inset-top)) 16px 0;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:10px}
+.mark{display:flex;align-items:flex-end;gap:3px;height:26px}
+.mark i{display:block;width:6px;border-radius:2px}
+.word{font:800 30px/1 "Barlow Condensed",sans-serif;letter-spacing:.01em;color:var(--yel)}
+.word b{color:var(--org)}
+.upd{margin-left:auto;text-align:right;font-size:12px;color:var(--mute);line-height:1.25}
+.upd button{color:var(--org);font-weight:700;font-size:13px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 12px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:8px 14px;border-radius:99px;background:var(--card2);color:var(--mute);font-weight:600;font-size:14px;min-height:38px}
+.chip.on{background:var(--org);color:#111}
+main{max-width:720px;margin:0 auto;padding:14px 14px 24px}
+.banner{background:rgba(255,196,0,.1);border:1px solid rgba(255,196,0,.35);color:var(--yel);border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+h2{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:18px 2px 10px;display:flex;align-items:baseline;justify-content:space-between}
+h2 small{font:500 13px Barlow,sans-serif;color:var(--mute)}
+.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.day{flex:none;width:58px;padding:8px 0;border-radius:12px;background:var(--card);text-align:center;border:1px solid var(--line)}
+.day b{display:block;font:700 22px/1 "Barlow Condensed",sans-serif}
+.day span{font-size:11px;color:var(--mute);text-transform:uppercase}
+.day.on{background:var(--yel);color:#111;border-color:var(--yel)}
+.day.on span{color:#111}
+.game{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.game.fol{border-color:rgba(255,106,0,.6);box-shadow:inset 3px 0 0 var(--org)}
+.gt{display:flex;align-items:center;gap:10px;padding:5px 0}
+.gt .nm{flex:1;font-weight:600;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gt .nm small{color:var(--mute);font-weight:500;font-size:12px;margin-left:6px}
+.gt .sc{font:800 30px/1 "Barlow Condensed",sans-serif;color:var(--mute);min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+.gt.w .nm{color:var(--ink)}.gt.w .sc{color:var(--yel)}
+.gt.l .nm{color:var(--mute)}
+.gmeta{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
+.ev{font-size:12px;color:var(--yel);margin-top:6px}
+.gmeta .fin{color:var(--org);font-weight:700;letter-spacing:.03em}
+.lg{width:24px;height:24px;object-fit:contain;flex:none;margin-right:8px;vertical-align:middle}
+.gt .nm{display:flex;align-items:center}
+.av .lgA{width:36px;height:36px;object-fit:contain}
+.ladder .lgR{width:30px;height:30px;object-fit:contain;flex:none}
+.th .lgT{width:64px;height:64px;object-fit:contain;float:left;margin:6px 12px 0 0}
+.rk{display:inline-grid;place-items:center;min-width:24px;height:20px;padding:0 5px;border-radius:6px;background:var(--card2);font:700 12px "Barlow Condensed",sans-serif;color:var(--yel);margin-right:2px}
+.ladder .row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.ladder .pos{font:800 30px/1 "Barlow Condensed",sans-serif;width:40px;text-align:center;color:var(--mute)}
+.ladder .row:nth-child(-n+3) .pos{color:var(--yel)}
+.ladder .tm{flex:1}
+.ladder .tm b{display:block;font-size:17px}
+.ladder .tm span{font-size:13px;color:var(--mute)}
+.ladder .pts{font:700 22px/1 "Barlow Condensed",sans-serif;color:var(--org);text-align:right}
+.ladder .pts small{display:block;font:500 11px Barlow;color:var(--mute)}
+.seg{display:flex;gap:6px;overflow-x:auto;margin-bottom:6px;scrollbar-width:none}
+.seg button{flex:none;padding:7px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:14px;color:var(--mute);font-weight:600;min-height:36px}
+.seg button.on{border-color:var(--yel);color:var(--yel)}
+.tile{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;width:100%;text-align:left}
+.tile .av{width:44px;height:44px;border-radius:12px;background:var(--card2);display:grid;place-items:center;font:800 20px "Barlow Condensed",sans-serif;color:var(--org);flex:none}
+.tile .tx{flex:1}
+.tile .tx b{display:block;font-size:17px}
+.tile .tx span{font-size:13px;color:var(--mute)}
+.tile .big{font:800 26px/1 "Barlow Condensed",sans-serif;color:var(--yel);text-align:right}
+.tile .big small{display:block;font:500 11px Barlow;color:var(--mute)}
+.star{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:22px;color:var(--mute);flex:none}
+.star.on{color:var(--yel)}
+.empty{text-align:center;color:var(--mute);padding:40px 16px}
+.empty b{display:block;color:var(--ink);font:700 22px "Barlow Condensed",sans-serif;margin-bottom:6px}
+.btn{display:inline-block;margin-top:14px;background:var(--org);color:#111;font-weight:700;border-radius:12px;padding:12px 18px;min-height:44px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:rgba(18,18,20,.97);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--mute);padding:6px 0;min-height:48px}
+nav svg{width:22px;height:22px}
+nav button.on{color:var(--yel)}
+.sheet-bg{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:720px;max-height:94vh;overflow:auto;border-radius:22px 22px 0 0;border-top:3px solid var(--org);padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.th{padding:18px 16px 14px;background:linear-gradient(180deg,#1b130b,var(--bg))}
+.th .x{float:right;width:40px;height:40px;border-radius:12px;background:var(--card2);font-size:18px}
+.th h3{font:800 34px/1 "Barlow Condensed",sans-serif;margin-top:6px}
+.th .sub{color:var(--mute);font-size:14px;margin-top:4px}
+.th .stats{clear:both}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.stats div{background:var(--card);border-radius:12px;padding:10px 6px;text-align:center}
+.stats b{display:block;font:800 24px/1 "Barlow Condensed",sans-serif;color:var(--yel)}
+.stats span{font-size:11px;color:var(--mute)}
+.fbtn{margin-top:14px;width:100%;border-radius:12px;padding:12px;font-weight:700;background:var(--org);color:#111;min-height:46px}
+.fbtn.on{background:var(--card2);color:var(--yel);border:1px solid var(--yel)}
+.sched{padding:0 16px}
+.sg{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.sg .dt{width:58px;text-align:center;flex:none}
+.sg .dt b{display:block;font:700 19px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.sg .dt span{font-size:11px;color:var(--mute);text-transform:uppercase}
+.sg .op{flex:1}
+.sg .op b{font-weight:600}
+.sg .op span{display:block;font-size:12px;color:var(--mute)}
+.sg .rs{font:700 20px/1 "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap}
+.sg .rs.W{color:var(--yel)}.sg .rs.L{color:var(--loss)}
+.sg.link{cursor:pointer}
+.note{font-size:12px;color:var(--mute);padding:14px 16px 0}
+@media(prefers-reduced-motion:no-preference){.game,.tile,.ladder .row{animation:in .25s ease both}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="mark" aria-hidden="true"><i style="height:9px;background:#ff6a00"></i><i style="height:15px;background:#ff8f1f"></i><i style="height:22px;background:#ffc400"></i></div>
+    <div class="word">Rank<b>y</b></div>
+    <div class="upd" id="upd">Loading…</div>
+  </div>
+  <div class="chips" id="chips"></div>
+</header>
+<main id="view"><div class="empty"><b>Warming up</b>Getting the latest scores…</div></main>
+<nav id="nav"></nav>
+
+<script>
+{
+const ICONS={
+  scores:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 5v14M7 10v4M17 10v4"/></svg>',
+  following:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>',
+  rankings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V13M10 20V8M16 20v-9M22 20H2"/><path d="M19 4l2 2-2 2"/></svg>',
+  brackets:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h5v6H3M3 13h5v6H3M8 8h4v8H8M12 12h5M17 9h4v6h-4"/></svg>',
+  teams:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
+};
+const TABS=[['scores','Scores'],['following','Following'],['rankings','Rankings'],['brackets','Brackets'],['teams','Teams']];
+const LS='ranky-v1';
+let saved={};try{saved=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
+const st={tab:saved.tab||'scores',sport:saved.sport||null,follow:saved.follow||{},day:null,cls:'All',q:''};
+const persist=()=>{try{localStorage.setItem(LS,JSON.stringify({tab:st.tab,sport:st.sport,follow:st.follow}))}catch(e){}};
+let DATA=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dObj=d=>new Date(d+'T12:00:00');
+const fmtDay=d=>dObj(d).toLocaleDateString(undefined,{weekday:'short'});
+const fmtMD=d=>dObj(d).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+function ago(iso){const m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)return'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<48)return h+' hr ago';return Math.round(h/24)+' days ago'}
+
+const SPORT={};let LOGOS={};
+const logo=(s,cls='lg')=>s&&LOGOS[s]?`<img class="${cls}" src="logos/${encodeURIComponent(s)}.png" alt="" loading="lazy" onerror="this.remove()">`:'';
+async function getJSON(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
+async function load(){
+  try{
+    DATA=await getJSON('data/ranky.json');
+    try{LOGOS=await getJSON('logos/index.json')}catch(e){LOGOS={}}
+    const keys=(DATA.order||Object.keys(DATA.sports||{})).filter(k=>DATA.sports?.[k]);
+    if(!keys.includes(st.sport))st.sport=keys[0]||null;
+    if(DATA.split){for(const k of Object.keys(SPORT))delete SPORT[k];if(st.sport)await loadSport(st.sport)}
+    render();
+  }catch(e){
+    if(!DATA){$('#view').innerHTML='<div class="empty"><b>No scores yet</b>Ranky couldn\'t load its score file. Check your connection, then pull to refresh.<br><button class="btn" id="retry">Try again</button></div>';$('#retry').onclick=load}
+    $('#upd').innerHTML='Offline <button id="rf">Retry</button>';$('#rf').onclick=load;
+  }
+}
+async function loadSport(k){
+  if(!DATA?.split||SPORT[k])return;
+  $('#view').innerHTML='<div class="empty"><b>Loading</b>Getting '+esc(DATA.sports[k]?.name||'')+' scores…</div>';
+  try{SPORT[k]=await getJSON('data/'+k+'.json')}catch(e){SPORT[k]=null}
+}
+const sp=()=>DATA?.split?SPORT[st.sport]:DATA?.sports?.[st.sport];
+const teamOf=s=>sp()?.teams?.[s];
+const rankOf=s=>sp()?.rankings?.find(r=>r.s==s);
+const isF=s=>!!st.follow[st.sport+':'+s];
+
+// every game once: MSHSAA daily scoreboard first, then team schedules
+const nkey=(d,a,b)=>d+'|'+[String(a).toLowerCase(),String(b).toLowerCase()].sort().join('|');
+function allGames(){
+  const S=sp();if(!S)return[];
+  const seen=new Map();
+  for(const g of S.scoreboard||[]){
+    seen.set(nkey(g.date,g.away.name,g.home.name),{date:g.date,time:g.status,event:g.event,location:g.location,final:g.final,neutral:!!g.event,
+      away:{s:g.away.s,name:g.away.name,score:g.away.score},home:{s:g.home.s,name:g.home.name,score:g.home.score}});
+  }
+  for(const t of Object.values(S.teams)){
+    for(const g of t.games){
+      if(!g.opp)continue;
+      const key=nkey(g.date,t.name,g.opp);
+      if(seen.has(key))continue;
+      const home=g.ha==='A'?{s:g.oppS,name:g.opp,score:g.them}:{s:t.s,name:t.name,score:g.us};
+      const away=g.ha==='A'?{s:t.s,name:t.name,score:g.us}:{s:g.oppS,name:g.opp,score:g.them};
+      seen.set(key,{date:g.date,time:g.time,home,away,final:g.us!=null,neutral:!g.ha});
+    }
+  }
+  return[...seen.values()].sort((a,b)=>a.date.localeCompare(b.date));
+}
+const POST=/district|sectional|quarterfinal|semifinal|state|championship|third place|playoff/i;
+
+function render(){
+  if(!DATA)return;
+  $('#upd').innerHTML=`Updated ${esc(ago(DATA.updated))}<br><button id="rf">Refresh</button>`;
+  $('#rf').onclick=load;
+  const ks=(DATA.order||Object.keys(DATA.sports)).filter(k=>DATA.sports[k]);
+  $('#chips').innerHTML=ks.map(k=>`<button class="chip ${k===st.sport?'on':''}" data-sp="${esc(k)}">${esc(DATA.sports[k].name)}</button>`).join('');
+  $('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${st.tab===k?'on':''}" data-tab="${k}">${ICONS[k]}${l}</button>`).join('');
+  const pre=DATA.note?`<div class="banner">${esc(DATA.note)}</div>`:DATA.sample?'<div class="banner">Sample scores for preview. Real MSHSAA scores replace these after Ranky\'s first hourly update.</div>':'';
+  $('#view').innerHTML=pre+(sp()?{scores,following,rankings,brackets,teams}[st.tab]():(DATA.note?'':'<div class="empty"><b>No scores here yet</b>Pull down or tap Refresh in a minute.</div>'));
+  bind();
+}
+
+function gameCard(g){
+  const fol=isF(g.home.s)||isF(g.away.s);
+  const line=(x,o)=>{const w=g.final&&x.score>o.score,l=g.final&&x.score<o.score,r=x.s&&rankOf(x.s);
+    return `<div class="gt ${w?'w':l?'l':''}" ${x.s&&teamOf(x.s)?`data-team="${x.s}"`:''}><div class="nm">${r?`<span class="rk">${r.rank}</span>`:''}${logo(x.s)}${esc(x.name)}${isF(x.s)?' <span style="color:var(--yel)">★</span>':''}</div><div class="sc">${g.final?x.score:''}</div></div>`};
+  return `<div class="game ${fol?'fol':''}">${line(g.away,g.home)}${line(g.home,g.away)}
+  <div class="gmeta"><span>${g.final?'<span class="fin">FINAL</span>':esc(g.time||'TBD')}</span><span>${g.location?esc(g.location):g.neutral?'':'at '+esc(g.home.name)}</span></div>${g.event?`<div class="ev">${esc(g.event)}</div>`:''}</div>`;
+}
+
+function scores(){
+  const gs=allGames();
+  if(!gs.length)return '<div class="empty"><b>No games found</b>Schedules for this sport haven\'t been posted yet.</div>';
+  const days=[...new Set(gs.map(g=>g.date))];
+  if(!st.day||!days.includes(st.day)){const t=today();st.day=days.find(d=>d>=t)||days[days.length-1];
+    const past=days.filter(d=>d<=t);if(past.length&&gs.some(g=>g.date===past[past.length-1]&&g.final)&&!days.includes(t))st.day=past[past.length-1]}
+  const list=gs.filter(g=>g.date===st.day).sort((a,b)=>((isF(b.home.s)||isF(b.away.s))-(isF(a.home.s)||isF(a.away.s))));
+  return `<div class="days" id="days">${days.map(d=>`<button class="day ${d===st.day?'on':''}" data-day="${d}"><span>${fmtDay(d)}</span><b>${dObj(d).getDate()}</b><span>${dObj(d).toLocaleDateString(undefined,{month:'short'})}</span></button>`).join('')}</div>
+  <h2>${fmtMD(st.day)}<small>${list.length} game${list.length===1?'':'s'}</small></h2>${list.map(gameCard).join('')}`;
+}
+
+function teamTile(t){
+  const r=rankOf(t.s)||{w:0,l:0,t:0};
+  const next=t.games.find(g=>g.us==null&&g.opp&&g.date>=today());
+  const last=[...t.games].reverse().find(g=>g.us!=null);
+  const line=last?`${last.result} ${last.us}-${last.them} vs ${last.opp}`:next?`Next: ${fmtMD(next.date)} vs ${next.opp}`:`Class ${t.cls??'?'} · District ${t.dist??'?'}`;
+  return `<div class="tile" data-team="${t.s}"><div class="av">${logo(t.s,'lgA')||esc((t.name||'?')[0])}</div><div class="tx"><b>${esc(t.name)}</b><span>${esc(line)}</span></div>
+  <div class="big">${r.w}-${r.l}${r.t?'-'+r.t:''}<small>${r.rank?'#'+r.rank:'unranked'}</small></div>
+  <button class="star ${isF(t.s)?'on':''}" data-star="${t.s}" aria-label="Follow ${esc(t.name)}">${isF(t.s)?'★':'☆'}</button></div>`;
+}
+function following(){
+  const S=sp(),fl=Object.values(S.teams).filter(t=>isF(t.s));
+  if(!fl.length)return `<div class="empty"><b>Follow your teams</b>Tap the ☆ next to any team and its scores and schedule show up here.<br><button class="btn" data-tab="teams">Find teams</button></div>`;
+  const gs=allGames().filter(g=>isF(g.home.s)||isF(g.away.s));
+  const up=gs.filter(g=>!g.final&&g.date>=today()).slice(0,4),rec=gs.filter(g=>g.final).slice(-4).reverse();
+  return `<h2>My teams<small>${esc(S.name)}</small></h2>${fl.map(teamTile).join('')}
+  ${up.length?`<h2>Coming up</h2>${up.map(g=>`<div style="font-size:12px;color:var(--mute);margin:0 4px 4px">${fmtMD(g.date)}</div>`+gameCard(g)).join('')}`:''}
+  ${rec.length?`<h2>Latest results</h2>${rec.map(g=>`<div style="font-size:12px;color:var(--mute);margin:0 4px 4px">${fmtMD(g.date)}</div>`+gameCard(g)).join('')}`:''}`;
+}
+function rankings(){
+  const S=sp();const classes=['All',...[...new Set(Object.values(S.teams).map(t=>t.cls).filter(Boolean))].sort()];
+  if(!classes.includes(st.cls))st.cls='All';
+  const rows=(S.rankings||[]).filter(r=>r.gp>0&&(st.cls==='All'||teamOf(r.s)?.cls===st.cls));
+  return `<div class="seg">${classes.map(c=>`<button class="${c===st.cls?'on':''}" data-cls="${esc(c)}">${c==='All'?'All classes':'Class '+esc(c)}</button>`).join('')}</div>
+  <h2>Ranky ${esc(S.name)} rankings<small>${rows.length} teams</small></h2>
+  ${rows.length?`<div class="ladder">${rows.map((r,i)=>{const t=teamOf(r.s);return `<div class="row" data-team="${r.s}"><div class="pos">${i+1}</div>${logo(r.s,'lgR')}<div class="tm"><b>${esc(t?.name)}${isF(r.s)?' <span style="color:var(--yel)">★</span>':''}</b><span>${r.w}-${r.l}${r.t?'-'+r.t:''} · Class ${esc(t?.cls??'?')} Dist ${esc(t?.dist??'?')}</span></div><div class="pts">${r.pts.toFixed(2)}<small>pts</small></div></div>`}).join('')}</div>
+  <p class="note" style="padding:12px 4px 0">${rows[0]?.official?'Points are MSHSAA\'s official district points from its season records page.':'This sport has no MSHSAA points, so Ranky ranks by win %, then its own points'}. Ranky's own points use MSHSAA's football district formula (20 per win, 10 per loss, +10 per class played up, margin capped at ±13, plus strength of schedule), using every game Ranky tracks.</p>`:'<div class="empty"><b>No results yet</b>Rankings start after the first scores come in.</div>'}`;
+}
+function brackets(){
+  const gs=allGames().filter(g=>g.event&&POST.test(g.event));
+  if(!gs.length)return `<div class="empty"><b>No postseason games right now</b>District, sectional and state tournament games show up here as MSHSAA posts them, round by round.</div>`;
+  const groups={};for(const g of gs)(groups[g.event]=groups[g.event]||[]).push(g);
+  const names=Object.keys(groups).sort((a,b)=>groups[b].at(-1).date.localeCompare(groups[a].at(-1).date));
+  return names.map(n=>`<h2>${esc(n)}<small>${groups[n].length} game${groups[n].length===1?'':'s'}</small></h2>${groups[n].map(g=>`<div style="font-size:12px;color:var(--mute);margin:0 4px 4px">${fmtMD(g.date)}</div>`+gameCard({...g,event:null})).join('')}`).join('');
+}
+function teams(){
+  const S=sp(),q=st.q.trim().toLowerCase();
+  const list=Object.values(S.teams).filter(t=>!q||t.name.toLowerCase().includes(q)).sort((a,b)=>isF(b.s)-isF(a.s)||a.name.localeCompare(b.name));
+  return `<input id="q" type="search" placeholder="Search ${Object.keys(S.teams).length} ${esc(S.name)} teams" value="${esc(st.q)}" autocomplete="off">
+  <h2>Teams<small>${list.length}</small></h2>${list.map(teamTile).join('')||'<div class="empty">No team matches that name.</div>'}`;
+}
+
+function openTeam(s){
+  const t=teamOf(s);if(!t)return;const r=rankOf(s)||{w:0,l:0,t:0,pf:0,pa:0,gp:0};
+  const bg=document.createElement('div');bg.className='sheet-bg';
+  const draw=()=>{bg.innerHTML=`<div class="sheet" role="dialog" aria-label="${esc(t.name)}"><div class="th"><button class="x" aria-label="Close">✕</button>
+    <div style="color:var(--org);font-weight:700;font-size:13px">${esc(sp().name)} · ${esc(t.year||'')}</div>${logo(s,'lgT')}<h3>${esc(t.name)}</h3>
+    <div class="sub">Class ${esc(t.cls??'?')} · District ${esc(t.dist??'?')}</div>
+    <div class="stats"><div><b>${r.w}-${r.l}${r.t?'-'+r.t:''}</b><span>Record</span></div><div><b>${r.rank?'#'+r.rank:'—'}</b><span>Ranky</span></div><div><b>${r.gp?r.pts.toFixed(1):'—'}</b><span>Points</span></div><div><b>${r.gp?Math.round((r.pf-r.pa)/r.gp):'—'}</b><span>Avg margin</span></div></div>
+    <button class="fbtn ${isF(s)?'on':''}" id="fb">${isF(s)?'★ Following':'☆ Follow'}</button></div>
+    <div class="sched"><h2 style="margin-left:0">Full schedule</h2>${t.games.map(g=>`<div class="sg ${g.oppS&&teamOf(g.oppS)?'link':''}" ${g.oppS&&teamOf(g.oppS)?`data-open="${g.oppS}"`:''}>
+      <div class="dt"><span>${fmtDay(g.date)}</span><b>${fmtMD(g.date)}</b></div>
+      <div class="op"><b>${g.opp?(g.ha==='A'?'at ':'vs ')+esc(g.opp):esc(g.event||'Event')}</b><span>${g.us==null?esc(g.time||'TBD'):''}${g.oppS&&rankOf(g.oppS)?(g.us==null?' · ':'')+'Ranked #'+rankOf(g.oppS).rank:''}</span></div>
+      <div class="rs ${g.result||''}">${g.us!=null?`${g.result} ${g.us}-${g.them}`:''}</div></div>`).join('')||'<div class="empty">No games posted yet.</div>'}</div>
+    <p class="note">Schedule and scores from MSHSAA's public team pages.</p></div>`;
+    bg.querySelector('.x').onclick=()=>bg.remove();
+    bg.querySelector('#fb').onclick=()=>{toggle(s);draw();render()};
+    bg.querySelectorAll('[data-open]').forEach(e=>e.onclick=()=>{bg.remove();openTeam(e.dataset.open)});
+  };
+  bg.addEventListener('click',e=>{if(e.target===bg)bg.remove()});
+  draw();document.body.appendChild(bg);
+}
+function toggle(s){const k=st.sport+':'+s;if(st.follow[k])delete st.follow[k];else st.follow[k]=1;persist()}
+
+function bind(){
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;persist();render();window.scrollTo(0,0)});
+  document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=async()=>{st.sport=b.dataset.sp;st.day=null;st.cls='All';persist();render();await loadSport(st.sport);render()});
+  document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{st.day=b.dataset.day;render()});
+  document.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{st.cls=b.dataset.cls;render()});
+  document.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.stopPropagation();toggle(b.dataset.star);render()});
+  document.querySelectorAll('#view [data-team]').forEach(e=>e.onclick=()=>openTeam(e.dataset.team));
+  const q=$('#q');if(q){q.oninput=()=>{st.q=q.value;const pos=q.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)}}
+  const on=document.querySelector('.day.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
+}
+
+load();
+setInterval(load,10*60*1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+}
+</script>
+</body>
+</html>

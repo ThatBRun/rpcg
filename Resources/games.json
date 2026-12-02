@@ -21,6 +21,25 @@
       "updated": "2026-11-20"
     },
     {
+      "id": "ranky",
+      "title": "Ranky",
+      "shortName": "Ranky",
+      "subtitle": "Missouri high school scores and rankings",
+      "description": "Scores, full schedules, brackets and rankings for every MSHSAA school in all 15 scoreboard sports: football, basketball, soccer, volleyball, baseball, softball, tennis and stunt. Follow your teams and Ranky keeps them up top. Ranky checks MSHSAA every hour.",
+      "genre": "Sports",
+      "version": "1.0",
+      "launch": "web",
+      "url": "games/ranky/index.html",
+      "iconURL": "icons/ranky.png",
+      "colors": [
+        "#FF6A00",
+        "#0B0B0C"
+      ],
+      "featured": false,
+      "updated": "Dec 2026",
+      "homeScreen": true
+    },
+    {
       "id": "pacebook",
       "title": "PaceBook",
       "shortName": "PaceBook",

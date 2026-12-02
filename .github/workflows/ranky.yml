@@ -1,0 +1,51 @@
+name: Ranky hourly update
+
+on:
+  schedule:
+    - cron: '17 * * * *'   # every hour at :17
+  workflow_dispatch:         # lets you press "Run workflow" by hand
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ranky-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Read MSHSAA schedules
+        run: node docs/games/ranky/scraper/update.mjs
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: School logos (transparent backgrounds)
+        continue-on-error: true
+        run: |
+          pip install --quiet pillow
+          python docs/games/ranky/scraper/logos.py
+
+      - name: Save new scores
+        run: |
+          git config user.name "Ranky Bot"
+          git config user.email "ranky-bot@users.noreply.github.com"
+          git add docs/games/ranky/data
+          if [ -d docs/games/ranky/logos ]; then git add docs/games/ranky/logos; fi
+          if git diff --cached --quiet; then
+            echo "No changes this hour."
+          else
+            git commit -m "Ranky: scores update $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git pull --rebase
+            git push
+          fi
