@@ -1,0 +1,8 @@
+.v330-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.v330-filters input,.v330-filters select{flex:1 1 180px;background:#0b1220;color:#fff;border:1px solid #334155;border-radius:10px;padding:10px;font-weight:700;font-size:15px}
+.v330-list tbody tr,#v320Page tbody tr,#standingsPage tbody tr{cursor:pointer}
+.v330-list tbody tr:hover,#v320Page tbody tr:hover{background:rgba(59,130,246,.12)}
+.v330-link{color:#93c5fd;text-decoration:none;font-weight:700}
+.v330-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.v330-scroll table{min-width:620px}
+#v330Back{white-space:nowrap}

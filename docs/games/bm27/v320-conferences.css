@@ -1,0 +1,6 @@
+.v320-hidden{display:none!important}
+.v320-top{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.v320-top select{flex:1 1 240px;background:#0b1220;color:#fff;border:1px solid #334155;border-radius:10px;padding:10px;font-weight:800;font-size:15px}
+.v320-g{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06);align-items:center}
+.v320-g.w b{color:#22c55e}.v320-g.l b{color:#f87171}
+.v320Logo{width:20px!important;height:20px!important;vertical-align:middle;margin:0 6px;object-fit:contain}
