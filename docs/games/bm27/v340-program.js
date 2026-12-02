@@ -53,11 +53,12 @@ function meter(h){return`<div class="v340-meter"><div style="width:${h}%"></div>
 /* ---------- signed rivalries ---------- */
 function acceptChance(t,s){const m=me(),v=st(s);let p=.45;if(eq(t.district,m.district)&&eq(t.class,m.class))p+=.2;if(t.conference&&t.conference===m.conference)p+=.12;
   const h=v.h2h[String(t.id)];p+=Math.min(.18,(h?.games?.length||0)*.03);p-=Math.min(.25,Math.abs((+t.rating||70)-(+m.rating||70))*.012);if(Math.abs(+t.class-+m.class)>2)p-=.15;return Math.max(.08,Math.min(.95,p))}
-function propose(id,years,trophy){const s=save(),v=st(s),t=team(id);if(!t)return;
+const FOREVER=9999;
+function propose(id,years,trophy,force){const s=save(),v=st(s),t=team(id);if(!t)return;const forever=years==='forever';
   if(v.rivals.length>=4)return toast2('You can have up to 4 signed rivalries.');if(v.rivals.some(r=>eq(r.id,id)))return toast2('Already a signed rivalry.');
-  if(v.declined[id]===+s.season)return toast2(`${t.name} already turned you down this season.`);
-  const p=acceptChance(t,s);if(Math.random()<p){v.rivals.push({id:String(id),since:+s.season,years:+years||3,until:+s.season+(+years||3)-1,trophy:trophy||`The ${t.name.split(' ')[0]} Cup`,holder:null});
-    s.news=s.news||[];s.news.unshift({date:s.day,category:'Rivalry',text:`✍️ ${me().name} and ${t.name} signed a ${years}-year rivalry. They'll meet every season for ${trophy||'the trophy'}.`});toast2(`✍️ ${t.name} signed the rivalry!`);scheduleRivals(s)}
+  if(!force&&v.declined[id]===+s.season)return toast2(`${t.name} already turned you down this season.`);
+  const p=acceptChance(t,s);if(force||Math.random()<p){v.rivals.push({id:String(id),since:+s.season,years:forever?FOREVER:+years||3,until:forever?FOREVER:+s.season+(+years||3)-1,forever,forced:!!force,trophy:trophy||`The ${t.name.split(' ')[0]} Cup`,holder:null});
+    s.news=s.news||[];s.news.unshift({date:s.day,category:'Rivalry',text:force?`⚔️ ${me().name} declared ${t.name} a ${forever?'never-ending':years+'-year'} rival. They'll meet every season for ${trophy||'the trophy'}.`:`✍️ ${me().name} and ${t.name} signed a ${forever?'never-ending':years+'-year'} rivalry. They'll meet every season for ${trophy||'the trophy'}.`});toast2(force?`⚔️ ${t.name} is now your rival!`:`✍️ ${t.name} signed the rivalry!`);scheduleRivals(s)}
   else{v.declined[id]=+s.season;toast2(`${t.name} declined the rivalry (${Math.round(p*100)}% chance).`)}persist2()}
 // add a game vs each signed rival when the schedule hasn't started
 function scheduleRivals(s=save()){const v=st(s);if(!v||setting('autoRivalry',s)===false)return false;const sched=s.schedule||[];if(!sched.length||sched.some(g=>g.played))return false;let ch=false;
@@ -68,22 +69,24 @@ function scheduleRivals(s=save()){const v=st(s);if(!v||setting('autoRivalry',s)=
   if(ch){sched.sort((a,b)=>new Date(a.date)-new Date(b.date));persist2()}return ch}
 function renderRivals(host){const s=save(),v=st(s),m=me();track(s);
   const signed=v.rivals.map(r=>{const t=team(r.id);if(!t)return'';const h=v.h2h[r.id]||{w:0,l:0,games:[]};const hh=heat(r.id,s);const exp=r.until<+s.season;const nxt=(s.schedule||[]).find(g=>!g.played&&eq(g.opponentId,r.id));
-    return`<div class="card v340-rival"><div class="v340-rh"><div><p class="eyebrow">${esc(r.trophy)}</p><h4>${esc(t.name)} ${esc(t.mascot||'')}</h4><p class="muted small">Signed ${r.since} · ${exp?'<b class="v340-red">EXPIRED</b>':`through ${r.until}-${String(r.until+1).slice(2)}`} · All-time ${h.w}-${h.l} · Trophy: ${r.holder?(eq(r.holder,s.schoolId)?'<b class="v340-green">YOURS</b>':esc(t.name)):'up for grabs'}</p></div></div>
+    return`<div class="card v340-rival"><div class="v340-rh"><div><p class="eyebrow">${esc(r.trophy)}</p><h4>${esc(t.name)} ${esc(t.mascot||'')}</h4><p class="muted small">${r.forced?'Forced':'Signed'} ${r.since} · ${r.forever||r.until>=FOREVER?'<b class="v340-green">♾️ NEVER ENDS</b>':exp?'<b class="v340-red">EXPIRED</b>':`through ${r.until}-${String(r.until+1).slice(2)}`} · All-time ${h.w}-${h.l} · Trophy: ${r.holder?(eq(r.holder,s.schoolId)?'<b class="v340-green">YOURS</b>':esc(t.name)):'up for grabs'}</p></div></div>
      ${meter(hh)}<p class="small">${nxt?`Next meeting: <b>${fmt(nxt.date)}</b> ${nxt.home?'at home':'on the road'}`:'Not on this season\'s schedule yet.'}</p>
-     <div class="v340-row">${exp?`<button type="button" class="secondary" data-renew="${esc(r.id)}">RENEW 3 YEARS</button>`:''}<button type="button" class="secondary" data-scout="${esc(r.id)}">SCOUT</button><button type="button" class="secondary" data-end="${esc(r.id)}">END RIVALRY</button></div>
+     <div class="v340-row">${exp?`<button type="button" class="secondary" data-renew="${esc(r.id)}">RENEW 3 YEARS</button>`:''}${r.forever||r.until>=FOREVER?'':`<button type="button" class="secondary" data-forever="${esc(r.id)}">♾️ MAKE IT FOREVER</button>`}<button type="button" class="secondary" data-scout="${esc(r.id)}">SCOUT</button><button type="button" class="secondary" data-end="${esc(r.id)}">END RIVALRY</button></div>
      ${h.games.length?`<details><summary class="small">Series history (${h.games.length})</summary>${h.games.slice().reverse().map(g=>`<div class="v320-g ${g.us>g.them?'w':'l'}"><span>${g.season}-${String(g.season+1).slice(2)} · ${esc(g.type)}</span><b>${g.us>g.them?'W':'L'} ${g.us}-${g.them}</b></div>`).join('')}</details>`:''}</div>`}).join('');
   const natural=s.teams.filter(t=>mo(t)&&!eq(t.id,s.schoolId)&&!v.rivals.some(r=>eq(r.id,t.id))).map(t=>[t,heat(t.id,s)]).sort((a,b)=>b[1]-a[1]).slice(0,6);
   host.innerHTML=head('PROGRAM','Rivalries','Sign up to 4 official rivalries. Signed rivals meet every season and play for a trophy. The Rival Meter heats up with close games, upsets, postseason meetings and losses.')+
    `<div class="cl-grid2"><div>${signed||'<div class="card"><p class="muted">No signed rivalries yet. Propose one below.</p></div>'}</div>
    <div><div class="card"><h4>✍️ PROPOSE A RIVALRY</h4><div class="v340-form"><select id="v340RivTeam"><option value="">Choose a school…</option>${teamOptions()}</select>
-     <select id="v340RivYears"><option value="2">2 years</option><option value="3" selected>3 years</option><option value="4">4 years</option></select>
-     <input id="v340RivTrophy" maxlength="40" placeholder="Trophy name (optional)"><p class="muted small" id="v340RivOdds">Pick a school to see how likely they are to sign.</p>
+     <select id="v340RivYears"><option value="2">2 years</option><option value="3" selected>3 years</option><option value="4">4 years</option><option value="forever">♾️ Forever (never ends)</option></select>
+     <input id="v340RivTrophy" maxlength="40" placeholder="Trophy name (optional)"><div class="v340-force"><div><b>⚔️ Force it</b><p class="muted small">Skip the offer — they're your rival whether they like it or not.</p></div><label class="v340-tog"><input type="checkbox" id="v340RivForce"><span></span></label></div><p class="muted small" id="v340RivOdds">Pick a school to see how likely they are to sign.</p>
      <button type="button" class="primary" id="v340RivGo">SEND RIVALRY OFFER</button></div></div>
    <div class="card"><h4>🔥 RIVAL METER — NATURAL RIVALS</h4>${natural.map(([t,h])=>`<div class="v340-nat"><div><b>${esc(t.name)}</b><span class="muted small"> C${esc(t.class)} · ${(v.h2h[t.id]?.w||0)}-${(v.h2h[t.id]?.l||0)}</span>${meter(h)}</div><button type="button" class="secondary" data-pick="${esc(t.id)}">PROPOSE</button></div>`).join('')}</div></div></div>`;
   const sel=$('v340RivTeam');sel.onchange=()=>{const t=team(sel.value);$('v340RivOdds').textContent=t?`${t.name}: ${Math.round(acceptChance(t,s)*100)}% chance to sign · Rival Meter ${heat(t.id,s)}`:''};
-  $('v340RivGo').onclick=()=>{if(!sel.value)return toast2('Choose a school first.');propose(sel.value,$('v340RivYears').value,$('v340RivTrophy').value.trim());renderRivals(host)};
+  const fz=$('v340RivForce'),go=$('v340RivGo');fz.onchange=()=>{go.textContent=fz.checked?'FORCE THE RIVALRY':'SEND RIVALRY OFFER'};
+  go.onclick=()=>{if(!sel.value)return toast2('Choose a school first.');propose(sel.value,$('v340RivYears').value,$('v340RivTrophy').value.trim(),fz.checked);renderRivals(host)};
   host.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{sel.value=b.dataset.pick;sel.onchange();sel.scrollIntoView({block:'center'})});
   host.querySelectorAll('[data-end]').forEach(b=>b.onclick=()=>{if(!confirm('End this rivalry agreement?'))return;v.rivals=v.rivals.filter(r=>!eq(r.id,b.dataset.end));persist2();renderRivals(host)});
+  host.querySelectorAll('[data-forever]').forEach(b=>b.onclick=()=>{const r=v.rivals.find(r=>eq(r.id,b.dataset.forever));r.forever=true;r.until=FOREVER;persist2();toast2('♾️ This rivalry never ends now.');scheduleRivals(s);renderRivals(host)});
   host.querySelectorAll('[data-renew]').forEach(b=>b.onclick=()=>{const r=v.rivals.find(r=>eq(r.id,b.dataset.renew));r.until=+s.season+2;persist2();toast2('Rivalry renewed for 3 more years.');scheduleRivals(s);renderRivals(host)});
   host.querySelectorAll('[data-scout]').forEach(b=>b.onclick=()=>window.BM27V330?.open?.(b.dataset.scout));}
 page('v340RivalsNav','v340RivalsPage','Rivalries','Rivalries',renderRivals);
