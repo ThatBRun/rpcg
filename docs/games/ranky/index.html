@@ -150,20 +150,26 @@ const fmtDay=d=>dObj(d).toLocaleDateString(undefined,{weekday:'short'});
 const fmtMD=d=>dObj(d).toLocaleDateString(undefined,{month:'short',day:'numeric'});
 function ago(iso){const m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)return'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<48)return h+' hr ago';return Math.round(h/24)+' days ago'}
 
+const SPORT={};
+async function getJSON(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
 async function load(){
   try{
-    const r=await fetch('data/ranky.json?t='+Date.now(),{cache:'no-store'});
-    if(!r.ok)throw new Error(r.status);
-    DATA=await r.json();
+    DATA=await getJSON('data/ranky.json');
     const keys=(DATA.order||Object.keys(DATA.sports||{})).filter(k=>DATA.sports?.[k]);
     if(!keys.includes(st.sport))st.sport=keys[0]||null;
+    if(DATA.split){for(const k of Object.keys(SPORT))delete SPORT[k];if(st.sport)await loadSport(st.sport)}
     render();
   }catch(e){
     if(!DATA){$('#view').innerHTML='<div class="empty"><b>No scores yet</b>Ranky couldn\'t load its score file. Check your connection, then pull to refresh.<br><button class="btn" id="retry">Try again</button></div>';$('#retry').onclick=load}
     $('#upd').innerHTML='Offline <button id="rf">Retry</button>';$('#rf').onclick=load;
   }
 }
-const sp=()=>DATA?.sports?.[st.sport];
+async function loadSport(k){
+  if(!DATA?.split||SPORT[k])return;
+  $('#view').innerHTML='<div class="empty"><b>Loading</b>Getting '+esc(DATA.sports[k]?.name||'')+' scores…</div>';
+  try{SPORT[k]=await getJSON('data/'+k+'.json')}catch(e){SPORT[k]=null}
+}
+const sp=()=>DATA?.split?SPORT[st.sport]:DATA?.sports?.[st.sport];
 const teamOf=s=>sp()?.teams?.[s];
 const rankOf=s=>sp()?.rankings?.find(r=>r.s==s);
 const isF=s=>!!st.follow[st.sport+':'+s];
@@ -199,7 +205,7 @@ function render(){
   $('#chips').innerHTML=ks.map(k=>`<button class="chip ${k===st.sport?'on':''}" data-sp="${esc(k)}">${esc(DATA.sports[k].name)}</button>`).join('');
   $('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${st.tab===k?'on':''}" data-tab="${k}">${ICONS[k]}${l}</button>`).join('');
   const pre=DATA.note?`<div class="banner">${esc(DATA.note)}</div>`:DATA.sample?'<div class="banner">Sample scores for preview. Real MSHSAA scores replace these after Ranky\'s first hourly update.</div>':'';
-  $('#view').innerHTML=pre+(sp()?{scores,following,rankings,brackets,teams}[st.tab]():'<div class="empty"><b>No sports yet</b>Add sports to teams.json.</div>');
+  $('#view').innerHTML=pre+(sp()?{scores,following,rankings,brackets,teams}[st.tab]():(DATA.note?'':'<div class="empty"><b>No scores here yet</b>Pull down or tap Refresh in a minute.</div>'));
   bind();
 }
 
@@ -287,7 +293,7 @@ function toggle(s){const k=st.sport+':'+s;if(st.follow[k])delete st.follow[k];el
 
 function bind(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;persist();render();window.scrollTo(0,0)});
-  document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{st.sport=b.dataset.sp;st.day=null;st.cls='All';persist();render()});
+  document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=async()=>{st.sport=b.dataset.sp;st.day=null;st.cls='All';persist();render();await loadSport(st.sport);render()});
   document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{st.day=b.dataset.day;render()});
   document.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{st.cls=b.dataset.cls;render()});
   document.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.stopPropagation();toggle(b.dataset.star);render()});
