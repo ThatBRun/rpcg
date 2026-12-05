@@ -118,6 +118,30 @@ nav button.on{color:var(--yel)}
 .sg .rs.W{color:var(--yel)}.sg .rs.L{color:var(--loss)}
 .sg.link{cursor:pointer}
 .note{font-size:12px;color:var(--mute);padding:14px 16px 0}
+.tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.04em;padding:2px 6px;border-radius:6px;background:rgba(255,196,0,.16);color:var(--yel);margin-left:6px}
+.addsc{color:var(--org);font-weight:700;font-size:12px;min-height:28px}
+.fab{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:7;background:var(--org);color:#111;font-weight:800;border-radius:99px;padding:13px 18px;box-shadow:0 8px 24px rgba(0,0,0,.5);min-height:48px}
+.form{padding:0 16px 8px}
+.form label{display:block;font-size:12px;color:var(--mute);margin:12px 0 5px}
+.form .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.form select{font:inherit;font-size:16px;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;width:100%}
+.form .fbtn{margin-top:18px}
+.err{color:#ff7b7b;font-size:13px;margin-top:10px}
+.bk{display:flex;gap:14px;overflow-x:auto;padding:6px 2px 14px;scroll-snap-type:x proximity}
+.bk .rd{flex:none;width:190px;display:flex;flex-direction:column;justify-content:space-around;gap:10px;scroll-snap-align:start}
+.bk .rd h4{font:700 14px "Barlow Condensed",sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.bk .mt{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.bk .mt button{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:9px 10px;font-size:14px;font-weight:600;min-height:40px}
+.bk .mt button+button{border-top:1px solid var(--line)}
+.bk .mt button.win{background:rgba(255,196,0,.14);color:var(--yel)}
+.bk .mt button.out{color:var(--mute)}
+.bk .mt button:disabled{cursor:default}
+.bk .sd{font:700 12px "Barlow Condensed",sans-serif;color:var(--mute);width:18px;flex:none}
+.bk .mt img{width:20px;height:20px;object-fit:contain;flex:none}
+.champ{background:linear-gradient(135deg,rgba(255,106,0,.25),rgba(255,196,0,.12));border:1px solid var(--org);border-radius:16px;padding:14px;margin:6px 0 12px;display:flex;align-items:center;gap:12px}
+.champ b{font:800 24px "Barlow Condensed",sans-serif;color:var(--yel)}
+.seedrow{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:center;margin-top:6px}
+.seedrow span{font:700 15px "Barlow Condensed",sans-serif;color:var(--mute);text-align:center}
 @media(prefers-reduced-motion:no-preference){.game,.tile,.ladder .row{animation:in .25s ease both}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
 </style>
 </head>
@@ -145,7 +169,8 @@ const ICONS={
 const TABS=[['scores','Scores'],['following','Following'],['rankings','Rankings'],['brackets','Brackets'],['teams','Teams']];
 const LS='ranky-v1';
 let saved={};try{saved=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
-const st={tab:saved.tab||'scores',sport:saved.sport||null,follow:saved.follow||{},day:null,cls:'All',q:''};
+const st={tab:saved.tab||'scores',sport:saved.sport||null,follow:saved.follow||{},day:null,cls:'All',q:'',bmode:'post',bk:null};
+try{st.me=localStorage.getItem('ranky-me')||''}catch(e){st.me=''}
 const persist=()=>{try{localStorage.setItem(LS,JSON.stringify({tab:st.tab,sport:st.sport,follow:st.follow}))}catch(e){}};
 let DATA=null;
 const $=s=>document.querySelector(s);
@@ -166,6 +191,7 @@ async function load(){
     const keys=(DATA.order||Object.keys(DATA.sports||{})).filter(k=>DATA.sports?.[k]);
     if(!keys.includes(st.sport))st.sport=keys[0]||null;
     if(DATA.split){for(const k of Object.keys(SPORT))delete SPORT[k];if(st.sport)await loadSport(st.sport)}
+    COMM.loaded={};await loadCommunity(st.sport);
     render();
   }catch(e){
     if(!DATA){$('#view').innerHTML='<div class="empty"><b>No scores yet</b>Ranky couldn\'t load its score file. Check your connection, then pull to refresh.<br><button class="btn" id="retry">Try again</button></div>';$('#retry').onclick=load}
@@ -181,6 +207,37 @@ const sp=()=>DATA?.split?SPORT[st.sport]:DATA?.sports?.[st.sport];
 const teamOf=s=>sp()?.teams?.[s];
 const rankOf=s=>sp()?.rankings?.find(r=>r.s==s);
 const isF=s=>!!st.follow[st.sport+':'+s];
+
+/* ---------- community: fan-added games, scores and brackets ---------- */
+const COMM={cfg:null,reports:{},brackets:{},loaded:{}};
+const LOCAL='ranky-community';
+const localDB=()=>{try{return JSON.parse(localStorage.getItem(LOCAL)||'{"reports":[],"brackets":[]}')}catch(e){return{reports:[],brackets:[]}}};
+const saveLocal=d=>{try{localStorage.setItem(LOCAL,JSON.stringify(d))}catch(e){}};
+const shared=()=>!!(COMM.cfg&&COMM.cfg.url&&COMM.cfg.key);
+async function rest(path,opts={}){
+  const r=await fetch(COMM.cfg.url.replace(/\/$/,'')+'/rest/v1/'+path,{...opts,headers:{apikey:COMM.cfg.key,Authorization:'Bearer '+COMM.cfg.key,'Content-Type':'application/json',Prefer:'return=representation',...(opts.headers||{})}});
+  if(!r.ok)throw new Error((await r.text()).slice(0,200)||r.status);
+  return r.status===204?null:r.json();
+}
+async function loadCommunity(k,force){
+  if(!k||(COMM.loaded[k]&&!force))return;
+  if(COMM.cfg===null){try{COMM.cfg=await getJSON('community.json')}catch(e){COMM.cfg={}}}
+  const since=new Date(Date.now()-45*864e5).toISOString().slice(0,10);
+  if(shared()){
+    try{
+      COMM.reports[k]=await rest(`ranky_reports?sport=eq.${encodeURIComponent(k)}&date=gte.${since}&order=created_at.asc&limit=2000`);
+      COMM.brackets[k]=await rest(`ranky_brackets?sport=eq.${encodeURIComponent(k)}&order=created_at.desc&limit=60`);
+    }catch(e){COMM.reports[k]=COMM.reports[k]||[];COMM.brackets[k]=COMM.brackets[k]||[]}
+  }else{
+    const d=localDB();COMM.reports[k]=d.reports.filter(r=>r.sport===k);COMM.brackets[k]=d.brackets.filter(b=>b.sport===k).reverse();
+  }
+  COMM.loaded[k]=true;
+}
+async function addRow(table,row){
+  if(shared()){const out=await rest(table,{method:'POST',body:JSON.stringify(row)});COMM.loaded[row.sport]=false;await loadCommunity(row.sport,true);return out}
+  const d=localDB();row={...row,id:Date.now(),created_at:new Date().toISOString()};(table==='ranky_reports'?d.reports:d.brackets).push(row);saveLocal(d);COMM.loaded[row.sport]=false;await loadCommunity(row.sport,true);return[row];
+}
+const teamByName=n=>{const S=sp();if(!S||!n)return null;const l=n.trim().toLowerCase();return Object.values(S.teams).find(t=>t.name.toLowerCase()===l)||null};
 
 // every game once: MSHSAA daily scoreboard first, then team schedules
 const nkey=(d,a,b)=>d+'|'+[String(a).toLowerCase(),String(b).toLowerCase()].sort().join('|');
@@ -200,6 +257,13 @@ function allGames(){
       const away=g.ha==='A'?{s:t.s,name:t.name,score:g.us}:{s:g.oppS,name:g.opp,score:g.them};
       seen.set(key,{date:g.date,time:g.time,home,away,final:g.us!=null,neutral:!g.ha});
     }
+  }
+  for(const r of COMM.reports[st.sport]||[]){
+    const key=nkey(r.date,r.away_name,r.home_name),hasScore=r.away_score!=null&&r.home_score!=null;
+    const g=seen.get(key);
+    if(g){if(!g.final&&hasScore){g.away={...g.away,score:r.away_score};g.home={...g.home,score:r.home_score};g.final=true;g.fan='score'}}
+    else seen.set(key,{date:r.date,time:r.time||'TBD',event:r.event||null,location:r.location||null,final:hasScore,fan:'game',neutral:!r.location,
+      away:{s:r.away_s||teamByName(r.away_name)?.s||null,name:r.away_name,score:r.away_score},home:{s:r.home_s||teamByName(r.home_name)?.s||null,name:r.home_name,score:r.home_score}});
   }
   return[...seen.values()].sort((a,b)=>a.date.localeCompare(b.date));
 }
@@ -222,18 +286,19 @@ function gameCard(g){
   const line=(x,o)=>{const w=g.final&&x.score>o.score,l=g.final&&x.score<o.score,r=x.s&&rankOf(x.s);
     return `<div class="gt ${w?'w':l?'l':''}" ${x.s&&teamOf(x.s)?`data-team="${x.s}"`:''}><div class="nm">${r?`<span class="rk">${r.rank}</span>`:''}${logo(x.s)}${esc(x.name)}${isF(x.s)?' <span style="color:var(--yel)">★</span>':''}</div><div class="sc">${g.final?x.score:''}</div></div>`};
   return `<div class="game ${fol?'fol':''}">${line(g.away,g.home)}${line(g.home,g.away)}
-  <div class="gmeta"><span>${g.final?'<span class="fin">FINAL</span>':esc(g.time||'TBD')}</span><span>${g.location?esc(g.location):g.neutral?'':'at '+esc(g.home.name)}</span></div>${g.event?`<div class="ev">${esc(g.event)}</div>`:''}</div>`;
+  <div class="gmeta"><span>${g.final?'<span class="fin">FINAL</span>':esc(g.time||'TBD')}${g.fan?`<span class="tag">${g.fan==='score'?'FAN SCORE':'FAN ADDED'}</span>`:''}</span><span>${!g.final&&g.date<=today()?`<button class="addsc" data-addscore="${esc(JSON.stringify({d:g.date,a:g.away.name,as:g.away.s,h:g.home.name,hs:g.home.s,t:g.time||'',l:g.location||'',e:g.event||''}))}">+ Add score</button>`:g.location?esc(g.location):g.neutral?'':'at '+esc(g.home.name)}</span></div>${g.event?`<div class="ev">${esc(g.event)}</div>`:''}</div>`;
 }
 
 function scores(){
   const gs=allGames();
-  if(!gs.length)return '<div class="empty"><b>No games found</b>Schedules for this sport haven\'t been posted yet.</div>';
+  if(!gs.length)return '<div class="empty"><b>No games found</b>Schedules for this sport haven\'t been posted yet.<br><button class="btn" data-addgame>+ Add a game</button></div>';
   const days=[...new Set(gs.map(g=>g.date))];
   if(!st.day||!days.includes(st.day)){const t=today();st.day=days.find(d=>d>=t)||days[days.length-1];
     const past=days.filter(d=>d<=t);if(past.length&&gs.some(g=>g.date===past[past.length-1]&&g.final)&&!days.includes(t))st.day=past[past.length-1]}
   const list=gs.filter(g=>g.date===st.day).sort((a,b)=>((isF(b.home.s)||isF(b.away.s))-(isF(a.home.s)||isF(a.away.s))));
   return `<div class="days" id="days">${days.map(d=>`<button class="day ${d===st.day?'on':''}" data-day="${d}"><span>${fmtDay(d)}</span><b>${dObj(d).getDate()}</b><span>${dObj(d).toLocaleDateString(undefined,{month:'short'})}</span></button>`).join('')}</div>
-  <h2>${fmtMD(st.day)}<small>${list.length} game${list.length===1?'':'s'}</small></h2>${list.map(gameCard).join('')}`;
+  <h2>${fmtMD(st.day)}<small>${list.length} game${list.length===1?'':'s'}</small></h2>${list.map(gameCard).join('')}
+  <button class="fab" data-addgame>+ Add game</button>`;
 }
 
 function teamTile(t){
@@ -260,15 +325,64 @@ function rankings(){
   const rows=(S.rankings||[]).filter(r=>r.gp>0&&(st.cls==='All'||teamOf(r.s)?.cls===st.cls));
   return `<div class="seg">${classes.map(c=>`<button class="${c===st.cls?'on':''}" data-cls="${esc(c)}">${c==='All'?'All classes':'Class '+esc(c)}</button>`).join('')}</div>
   <h2>Ranky ${esc(S.name)} rankings<small>${rows.length} teams</small></h2>
-  ${rows.length?`<div class="ladder">${rows.map((r,i)=>{const t=teamOf(r.s);return `<div class="row" data-team="${r.s}"><div class="pos">${i+1}</div>${logo(r.s,'lgR')}<div class="tm"><b>${esc(t?.name)}${isF(r.s)?' <span style="color:var(--yel)">★</span>':''}</b><span>${r.w}-${r.l}${r.t?'-'+r.t:''} · Class ${esc(t?.cls??'?')} Dist ${esc(t?.dist??'?')}</span></div><div class="pts">${r.pts.toFixed(2)}<small>pts</small></div></div>`}).join('')}</div>
-  <p class="note" style="padding:12px 4px 0">${rows[0]?.official?'Points are MSHSAA\'s official district points from its season records page.':'This sport has no MSHSAA points, so Ranky ranks by win %, then its own points'}. Ranky's own points use MSHSAA's football district formula (20 per win, 10 per loss, +10 per class played up, margin capped at ±13, plus strength of schedule), using every game Ranky tracks.</p>`:'<div class="empty"><b>No results yet</b>Rankings start after the first scores come in.</div>'}`;
+  ${rows.length?`<div class="ladder">${rows.map((r,i)=>{const t=teamOf(r.s);return `<div class="row" data-team="${r.s}"><div class="pos">${i+1}</div>${logo(r.s,'lgR')}<div class="tm"><b>${esc(t?.name)}${isF(r.s)?' <span style="color:var(--yel)">★</span>':''}</b><span>${r.w}-${r.l}${r.t?'-'+r.t:''} · Class ${esc(t?.cls??'?')} Dist ${esc(t?.dist??'?')}</span></div><div class="pts">${r.pts>0?'+':''}${r.pts.toFixed(1)}<small>rating</small></div></div>`}).join('')}</div>
+  <p class="note" style="padding:12px 4px 0">Ranky Power Rating: every game counts by how much a team won or lost by (blowouts are capped and winning adds a bonus), adjusted for how good its opponents are and for home court. Each class starts from its own average, learned from games between classes, so teams with only a game or two lean on their class until more results come in. The rating is about how many points better than an average team it is.</p>`:'<div class="empty"><b>No results yet</b>Rankings start after the first scores come in.</div>'}`;
 }
-function brackets(){
+function postseason(){
   const gs=allGames().filter(g=>g.event&&POST.test(g.event));
   if(!gs.length)return `<div class="empty"><b>No postseason games right now</b>District, sectional and state tournament games show up here as MSHSAA posts them, round by round.</div>`;
   const groups={};for(const g of gs)(groups[g.event]=groups[g.event]||[]).push(g);
   const names=Object.keys(groups).sort((a,b)=>groups[b].at(-1).date.localeCompare(groups[a].at(-1).date));
   return names.map(n=>`<h2>${esc(n)}<small>${groups[n].length} game${groups[n].length===1?'':'s'}</small></h2>${groups[n].map(g=>`<div style="font-size:12px;color:var(--mute);margin:0 4px 4px">${fmtMD(g.date)}</div>`+gameCard({...g,event:null})).join('')}`).join('');
+}
+// bracket helpers: seeds in bracket order (1 v 8, 4 v 5, 2 v 7, 3 v 6 ...)
+function seedOrder(n){let o=[1];while(o.length<n){const m=o.length*2+1;o=o.flatMap(s=>[s,m-s])}return o}
+function rounds(b){
+  const n=b.teams.length,R=Math.log2(n),out=[];let ent=seedOrder(n).map(s=>s-1);
+  for(let r=0;r<R;r++){const ms=[],nx=[];for(let m=0;m<ent.length;m+=2){const a=ent[m],c=ent[m+1],p=(b.picks[r]||[])[m/2];ms.push({a,c,p});nx.push(p==null||a==null||c==null?null:(p===0?a:c))}out.push(ms);ent=nx}
+  return out;
+}
+const champOf=b=>{const rs=rounds(b),f=rs.at(-1)[0];return f.p==null||f.a==null||f.c==null?null:b.teams[f.p===0?f.a:f.c]};
+function bracketView(b,editable){
+  const rs=rounds(b),names=['Round of 32','Round of 16','Quarterfinals','Semifinals','Final'];
+  const label=i=>names[names.length-rs.length+i]||('Round '+(i+1));
+  const ch=champOf(b);
+  const side=(idx,ri,mi,which,p)=>{if(idx==null)return `<button disabled class="out"><span class="sd"></span>—</button>`;const t=b.teams[idx];
+    const cls=p==null?'':p===which?'win':'out';
+    return `<button class="${cls}" ${editable?`data-pick="${ri}:${mi}:${which}"`:'disabled'}><span class="sd">${idx+1}</span>${logo(t.s)}${esc(t.name)}</button>`};
+  return `${ch?`<div class="champ">${logo(ch.s,'lgR')}<div><div style="font-size:12px;color:var(--mute)">Champion</div><b>${esc(ch.name)}</b></div></div>`:''}
+  <div class="bk">${rs.map((ms,ri)=>`<div class="rd"><h4>${label(ri)}</h4>${ms.map((m,mi)=>`<div class="mt">${side(m.a,ri,mi,0,m.p)}${side(m.c,ri,mi,1,m.p)}</div>`).join('')}</div>`).join('')}</div>`;
+}
+function brackets(){
+  const mode=st.bmode||'post';
+  const seg=`<div class="seg">${[['post','Postseason'],['make','Make a bracket'],['all','Community brackets']].map(([k,l])=>`<button class="${k===mode?'on':''}" data-bmode="${k}">${l}</button>`).join('')}</div>`;
+  if(mode==='post')return seg+postseason();
+  const note=shared()?'':'<div class="banner">Brackets and fan scores are saved on this phone for now. Once community sharing is connected, everyone using Ranky sees them.</div>';
+  if(mode==='all'){
+    const list=COMM.brackets[st.sport]||[];
+    if(st.viewB){const b=list.find(x=>String(x.id)===String(st.viewB));if(b)return seg+`<button class="addsc" data-bclose>‹ All brackets</button><h2>${esc(b.title)}<small>by ${esc(b.author||'Anonymous')}</small></h2>${bracketView({teams:b.teams,picks:b.picks},false)}`}
+    return seg+note+(list.length?list.map(b=>{const c=champOf({teams:b.teams,picks:b.picks||[]});return `<button class="tile" data-viewb="${esc(b.id)}"><div class="av">${c?logo(c.s,'lgA')||'🏆':'🏆'}</div><div class="tx"><b>${esc(b.title)}</b><span>${esc(b.author||'Anonymous')} · ${b.teams.length} teams${c?' · picks '+esc(c.name):''}</span></div></button>`}).join(''):`<div class="empty"><b>No brackets yet</b>Make the first one.<br><button class="btn" data-bmode="make">Make a bracket</button></div>`);
+  }
+  // make
+  const S=sp(),B=st.bk;
+  if(!B||B.sport!==st.sport){
+    const classes=[...new Set(Object.values(S.teams).map(t=>t.cls).filter(Boolean))].sort();
+    return seg+note+`<div class="form" style="padding:0"><label>Bracket name</label><input id="bkTitle" maxlength="70" placeholder="e.g. Class 4 state picks" value="${esc(st.bkTitle||'')}">
+      <div class="two"><div><label>Teams</label><select id="bkSize">${[4,8,16,32].map(n=>`<option ${n===(st.bkSize||8)?'selected':''}>${n}</option>`).join('')}</select></div>
+      <div><label>Fill from Ranky rankings</label><select id="bkCls"><option value="All">All classes</option>${classes.map(c=>`<option value="${esc(c)}" ${c===st.bkCls?'selected':''}>Class ${esc(c)}</option>`).join('')}</select></div></div>
+      <button class="fbtn" id="bkStart">Fill seeds</button>
+      <p class="note" style="padding:10px 0 0">You can change any seed after it fills, then tap winners round by round.</p></div>`;
+  }
+  const names=Object.values(S.teams).map(t=>t.name).sort();
+  return seg+note+`<h2>${esc(B.title||'My bracket')}<small>${B.teams.length} teams</small></h2>
+    <details ${B.picks.length?'':'open'} style="margin-bottom:10px"><summary style="color:var(--org);font-weight:700;cursor:pointer;padding:6px 0">Edit seeds</summary>
+    <datalist id="tnames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    ${B.teams.map((t,i)=>`<div class="seedrow"><span>${i+1}</span><input list="tnames" data-seed="${i}" value="${esc(t.name)}"></div>`).join('')}</details>
+    ${bracketView(B,true)}
+    <div class="form" style="padding:0"><label>Your name (shown with the bracket)</label><input id="bkAuthor" maxlength="30" value="${esc(st.me||'')}" placeholder="Name or nickname">
+    <div class="err" id="bkErr"></div>
+    <button class="fbtn" id="bkSave">${champOf(B)?'Save bracket':'Save bracket (picks can be unfinished)'}</button>
+    <button class="fbtn on" id="bkReset" style="margin-top:8px">Start over</button></div>`;
 }
 function teams(){
   const S=sp(),q=st.q.trim().toLowerCase();
@@ -283,13 +397,13 @@ function openTeam(s){
   const draw=()=>{bg.innerHTML=`<div class="sheet" role="dialog" aria-label="${esc(t.name)}"><div class="th"><button class="x" aria-label="Close">✕</button>
     <div style="color:var(--org);font-weight:700;font-size:13px">${esc(sp().name)} · ${esc(t.year||'')}</div>${logo(s,'lgT')}<h3>${esc(t.name)}</h3>
     <div class="sub">Class ${esc(t.cls??'?')} · District ${esc(t.dist??'?')}</div>
-    <div class="stats"><div><b>${r.w}-${r.l}${r.t?'-'+r.t:''}</b><span>Record</span></div><div><b>${r.rank?'#'+r.rank:'—'}</b><span>Ranky</span></div><div><b>${r.gp?r.pts.toFixed(1):'—'}</b><span>Points</span></div><div><b>${r.gp?Math.round((r.pf-r.pa)/r.gp):'—'}</b><span>Avg margin</span></div></div>
+    <div class="stats"><div><b>${r.w}-${r.l}${r.t?'-'+r.t:''}</b><span>Record</span></div><div><b>${r.rank?'#'+r.rank:'—'}</b><span>Ranky</span></div><div><b>${r.gp?(r.pts>0?'+':'')+r.pts.toFixed(1):'—'}</b><span>Rating</span></div><div><b>${r.gp?Math.round((r.pf-r.pa)/r.gp):'—'}</b><span>Avg margin</span></div></div>
     <button class="fbtn ${isF(s)?'on':''}" id="fb">${isF(s)?'★ Following':'☆ Follow'}</button></div>
     <div class="sched"><h2 style="margin-left:0">Full schedule</h2>${t.games.map(g=>`<div class="sg ${g.oppS&&teamOf(g.oppS)?'link':''}" ${g.oppS&&teamOf(g.oppS)?`data-open="${g.oppS}"`:''}>
       <div class="dt"><span>${fmtDay(g.date)}</span><b>${fmtMD(g.date)}</b></div>
       <div class="op"><b>${g.opp?(g.ha==='A'?'at ':'vs ')+esc(g.opp):esc(g.event||'Event')}</b><span>${g.us==null?esc(g.time||'TBD'):''}${g.oppS&&rankOf(g.oppS)?(g.us==null?' · ':'')+'Ranked #'+rankOf(g.oppS).rank:''}</span></div>
       <div class="rs ${g.result||''}">${g.us!=null?`${g.result} ${g.us}-${g.them}`:''}</div></div>`).join('')||'<div class="empty">No games posted yet.</div>'}</div>
-    <p class="note">Schedule and scores from MSHSAA's public team pages.</p></div>`;
+    <p class="note">Schedule and scores from MSHSAA's public team pages.${r.mshsaa!=null?` MSHSAA district points: ${esc(r.mshsaa)}.`:''}</p></div>`;
     bg.querySelector('.x').onclick=()=>bg.remove();
     bg.querySelector('#fb').onclick=()=>{toggle(s);draw();render()};
     bg.querySelectorAll('[data-open]').forEach(e=>e.onclick=()=>{bg.remove();openTeam(e.dataset.open)});
@@ -297,16 +411,75 @@ function openTeam(s){
   bg.addEventListener('click',e=>{if(e.target===bg)bg.remove()});
   draw();document.body.appendChild(bg);
 }
+function openForm(pre){
+  const S=sp();const names=Object.values(S.teams).map(t=>t.name).sort();
+  const isScore=!!pre;
+  const bg=document.createElement('div');bg.className='sheet-bg';
+  bg.innerHTML=`<div class="sheet" role="dialog" aria-label="${isScore?'Add score':'Add game'}"><div class="th"><button class="x" aria-label="Close">✕</button>
+    <div style="color:var(--org);font-weight:700;font-size:13px">${esc(S.name)}</div><h3>${isScore?'Add a score':'Add a game'}</h3>
+    <div class="sub">${isScore?'Final score for a game that already happened.':'A game MSHSAA doesn\'t list yet. Leave the score empty if it hasn\'t been played.'}</div></div>
+    <form class="form" id="gf" autocomplete="off"><datalist id="fnames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="two"><div><label>Date</label><input name="date" type="date" required value="${esc(pre?.d||st.day||today())}" ${isScore?'readonly':''}></div><div><label>Time</label><input name="time" placeholder="7:00 PM" value="${esc(pre?.t&&pre.t!=='TBD'?pre.t:'')}"></div></div>
+    <label>Away team</label><input name="away" list="fnames" required maxlength="70" value="${esc(pre?.a||'')}" ${isScore?'readonly':''}>
+    <label>Home team</label><input name="home" list="fnames" required maxlength="70" value="${esc(pre?.h||'')}" ${isScore?'readonly':''}>
+    <div class="two"><div><label>Away score</label><input name="as" type="number" min="0" max="999" inputmode="numeric" ${isScore?'required':''}></div><div><label>Home score</label><input name="hs" type="number" min="0" max="999" inputmode="numeric" ${isScore?'required':''}></div></div>
+    ${isScore?'':`<label>Place (optional)</label><input name="loc" maxlength="70" placeholder="Town, MO"><label>Tournament (optional)</label><input name="ev" maxlength="70">`}
+    <label>Your name (optional)</label><input name="who" maxlength="30" value="${esc(st.me||'')}">
+    <div class="err" id="gfErr"></div><button class="fbtn" type="submit">${isScore?'Submit score':'Add game'}</button></form></div>`;
+  const close=()=>bg.remove();
+  bg.querySelector('.x').onclick=close;bg.addEventListener('click',e=>{if(e.target===bg)close()});
+  bg.querySelector('#gf').onsubmit=async e=>{
+    e.preventDefault();const f=new FormData(e.target),v=k=>String(f.get(k)||'').trim();
+    const as=v('as'),hs=v('hs');
+    if((as==='')!==(hs==='')){bg.querySelector('#gfErr').textContent='Enter both scores, or leave both empty.';return}
+    if(v('away').toLowerCase()===v('home').toLowerCase()){bg.querySelector('#gfErr').textContent='Pick two different teams.';return}
+    const at=teamByName(v('away')),ht=teamByName(v('home'));
+    const row={sport:st.sport,date:v('date'),time:v('time')||null,away_name:at?.name||v('away'),away_s:pre?.as||at?.s||null,home_name:ht?.name||v('home'),home_s:pre?.hs||ht?.s||null,
+      away_score:as===''?null:+as,home_score:hs===''?null:+hs,location:v('loc')||pre?.l||null,event:v('ev')||pre?.e||null,author:v('who')||null};
+    if(v('who')){st.me=v('who');try{localStorage.setItem('ranky-me',st.me)}catch(e){}}
+    const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='Saving…';
+    try{await addRow('ranky_reports',row);close();st.day=row.date;render()}
+    catch(err){btn.disabled=false;btn.textContent='Try again';bg.querySelector('#gfErr').textContent='Couldn\'t save: '+err.message}
+  };
+  document.body.appendChild(bg);
+}
 function toggle(s){const k=st.sport+':'+s;if(st.follow[k])delete st.follow[k];else st.follow[k]=1;persist()}
 
 function bind(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;persist();render();window.scrollTo(0,0)});
-  document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=async()=>{st.sport=b.dataset.sp;st.day=null;st.cls='All';persist();render();await loadSport(st.sport);render()});
+  document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=async()=>{st.sport=b.dataset.sp;st.day=null;st.cls='All';persist();render();await loadSport(st.sport);await loadCommunity(st.sport);render()});
   document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{st.day=b.dataset.day;render()});
   document.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{st.cls=b.dataset.cls;render()});
   document.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.stopPropagation();toggle(b.dataset.star);render()});
   document.querySelectorAll('#view [data-team]').forEach(e=>e.onclick=()=>openTeam(e.dataset.team));
   const q=$('#q');if(q){q.oninput=()=>{st.q=q.value;const pos=q.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)}}
+  document.querySelectorAll('[data-addgame]').forEach(b=>b.onclick=()=>openForm(null));
+  document.querySelectorAll('[data-addscore]').forEach(b=>b.onclick=e=>{e.stopPropagation();openForm(JSON.parse(b.dataset.addscore))});
+  document.querySelectorAll('[data-bmode]').forEach(b=>b.onclick=()=>{st.bmode=b.dataset.bmode;st.viewB=null;render()});
+  document.querySelectorAll('[data-viewb]').forEach(b=>b.onclick=()=>{st.viewB=b.dataset.viewb;render();window.scrollTo(0,0)});
+  const bc=document.querySelector('[data-bclose]');if(bc)bc.onclick=()=>{st.viewB=null;render()};
+  const bs=$('#bkStart');if(bs)bs.onclick=()=>{
+    const S=sp(),n=+$('#bkSize').value,c=$('#bkCls').value;st.bkSize=n;st.bkCls=c;st.bkTitle=$('#bkTitle').value.trim();
+    let pool=(S.rankings||[]).filter(r=>c==='All'||S.teams[r.s]?.cls===c).map(r=>S.teams[r.s]).filter(Boolean);
+    if(pool.length<n)pool=pool.concat(Object.values(S.teams).filter(t=>(c==='All'||t.cls===c)&&!pool.includes(t)));
+    const teams=pool.slice(0,n).map(t=>({s:t.s,name:t.name}));
+    while(teams.length<n)teams.push({s:null,name:'TBD '+(teams.length+1)});
+    st.bk={sport:st.sport,title:st.bkTitle||(c==='All'?'':'Class '+c+' ')+S.name+' bracket',teams,picks:[]};render()};
+  document.querySelectorAll('[data-seed]').forEach(inp=>inp.onchange=()=>{const t=teamByName(inp.value);st.bk.teams[+inp.dataset.seed]=t?{s:t.s,name:t.name}:{s:null,name:inp.value.trim()||'TBD'};st.bk.picks=[];render()});
+  document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
+    const [r,m,w]=b.dataset.pick.split(':').map(Number),P=st.bk.picks;
+    P[r]=P[r]||[];P[r][m]=w;
+    // a changed pick clears later picks that depended on it
+    for(let k=r+1,mm=Math.floor(m/2);k<P.length;k++,mm=Math.floor(mm/2))if(P[k])P[k][mm]=undefined;
+    render()});
+  const br=$('#bkReset');if(br)br.onclick=()=>{st.bk=null;render()};
+  const bv=$('#bkSave');if(bv)bv.onclick=async()=>{
+    const who=$('#bkAuthor').value.trim();if(who){st.me=who;try{localStorage.setItem('ranky-me',who)}catch(e){}}
+    bv.disabled=true;bv.textContent='Saving…';
+    try{const picks=st.bk.picks.map(r=>(r||[]).map(x=>x===0||x===1?x:null));
+      const out=await addRow('ranky_brackets',{sport:st.sport,title:st.bk.title.slice(0,70),author:who||null,size:st.bk.teams.length,teams:st.bk.teams,picks});
+      st.bmode='all';st.viewB=out&&out[0]?out[0].id:null;render();window.scrollTo(0,0)}
+    catch(e){bv.disabled=false;bv.textContent='Try again';$('#bkErr').textContent='Couldn\'t save: '+e.message}};
   const on=document.querySelector('.day.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
 }
 
