@@ -121,7 +121,11 @@ def main():
     limit = int(os.environ.get('RANKY_LOGO_LIMIT', '1500'))
     print(f'{len(wanted)} schools with logos, {len(todo)} to fetch (doing up to {limit})')
     done = 0
+    stop = time.time() + float(os.environ.get('RANKY_LOGO_MINUTES', '8')) * 60
     for s, url in todo[:limit]:
+        if time.time() > stop:
+            print('time budget used; the rest wait for the next run')
+            break
         big = url.replace('-25x25', '-100x100')
         try:
             raw = fetch(big)
