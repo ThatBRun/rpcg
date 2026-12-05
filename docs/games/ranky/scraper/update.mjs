@@ -148,23 +148,16 @@ for (const [alg, sportName] of Object.entries(CONFIG.sports)) {
     t.name = r.name || t.name; t.cls = r.cls ?? t.cls; t.dist = r.dist ?? t.dist; if (r.logo) t.logo = r.logo;
   }
   if (!Object.keys(teams).length) continue;
-  // rankings: MSHSAA's own points when the sport has them, otherwise Ranky's formula
-  const computed = rank(teams);
-  let rankings = computed;
-  if (recs.some(r => r.pts != null)) {
-    rankings = recs.filter(r => (r.w || 0) + (r.l || 0) > 0).map(r => ({ s: r.s, w: r.w || 0, l: r.l || 0, t: 0, gp: (r.w || 0) + (r.l || 0), pf: r.pf ?? 0, pa: r.pa ?? 0, pts: r.pts ?? 0, official: true }))
-      .sort((a, b) => b.pts - a.pts || b.w - a.w);
-    rankings.forEach((x, i) => x.rank = i + 1);
-  } else if (recs.length) {
-    const byS = Object.fromEntries(computed.map(c => [c.s, c]));
-    rankings = recs.filter(r => (r.w || 0) + (r.l || 0) > 0).map(r => ({ ...(byS[r.s] || { pts: 0, pf: 0, pa: 0, t: 0 }), s: r.s, w: r.w || 0, l: r.l || 0, gp: (r.w || 0) + (r.l || 0) }))
-      .sort((a, b) => (b.w / b.gp) - (a.w / a.gp) || b.pts - a.pts || b.w - a.w);
-    rankings.forEach((x, i) => x.rank = i + 1);
-  }
+  // rankings: Ranky Power Rating from every game; MSHSAA's own record and points ride along when it has them
+  const byRec = Object.fromEntries(recs.map(r => [r.s, r]));
+  const rankings = rank(teams).map(x => {
+    const r = byRec[x.s];
+    return r && r.pts != null ? { ...x, mshsaa: r.pts } : x;
+  });
   // scoreboard: keep 10 days, newest wins; fill in school ids by name
   const byName = Object.fromEntries(Object.values(teams).map(t => [t.name.toLowerCase(), t.s]));
   const key = g => `${g.date}|${[g.away.name, g.home.name].sort().join('|')}`;
-  const board = new Map((previous?.sports?.[alg]?.scoreboard || []).map(g => [key(g), g]));
+  const board = new Map((previous?.sports?.[alg]?.scoreboard || []).filter(g => !/'>|<small/i.test(g.away.name + g.home.name)).map(g => [key(g), g]));
   for (const g of boards[alg] || []) {
     for (const side of [g.away, g.home]) if (!side.s) side.s = byName[side.name.toLowerCase()] || null;
     board.set(key(g), g);
