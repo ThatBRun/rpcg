@@ -214,7 +214,7 @@ function ago(iso){const m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)re
 const SPORT={};let LOGOS={};
 const logo=(s,cls='lg')=>s&&LOGOS[s]?`<img class="${cls}" src="logos/${encodeURIComponent(s)}.png" alt="" loading="lazy" onerror="this.remove()">`:'';
 async function getJSON(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
-const BUILD='2026-12-06c';
+const BUILD='2026-12-06d';
 // if a newer Ranky has been published, reload once so phones don't keep an old saved copy
 async function checkVersion(){try{const v=await getJSON('version.json');if(v&&v.v&&v.v!==BUILD&&!sessionStorage.getItem('ranky-reloaded-'+v.v)){sessionStorage.setItem('ranky-reloaded-'+v.v,'1');location.replace(location.pathname+'?v='+encodeURIComponent(v.v))}}catch(e){}}
 async function load(){
@@ -222,6 +222,7 @@ async function load(){
   try{
     DATA=await getJSON('data/ranky.json');
     try{LOGOS=await getJSON('logos/index.json')}catch(e){LOGOS={}}
+    if(!DEFCONF){try{DEFCONF=await getJSON('conferences.json')}catch(e){DEFCONF={conferences:[]}}}
     const keys=(DATA.order||Object.keys(DATA.sports||{})).filter(k=>DATA.sports?.[k]);
     if(!keys.includes(st.sport))st.sport=keys[0]||null;
     if(DATA.split){for(const k of Object.keys(SPORT))delete SPORT[k];if(st.sport)await loadSport(st.sport)}
@@ -391,6 +392,13 @@ function standingsTable(teams,label){
 const CONF='ranky-conferences';
 const getConfs=()=>{try{return JSON.parse(localStorage.getItem(CONF)||'[]')}catch(e){return[]}};
 const setConfs=c=>{try{localStorage.setItem(CONF,JSON.stringify(c))}catch(e){}};
+let DEFCONF=null;
+// built-in conferences (from Wikipedia's Missouri conference lists) plus your own; your edits replace a built-in one
+function allConfs(){
+  const mine=getConfs(),over=new Set(mine.filter(c=>c.base).map(c=>c.base));
+  const builtin=(DEFCONF?.conferences||[]).filter(d=>!over.has(d.name)).map(d=>({id:'d:'+d.name,name:d.name,members:d.members,builtin:true}));
+  return builtin.concat(mine.filter(c=>!c.hidden));
+}
 function districtsView(){
   const S=sp(),classes=[...new Set(Object.values(S.teams).map(t=>t.cls).filter(Boolean))].sort();
   if(!classes.length)return '<div class="empty"><b>No districts yet</b>MSHSAA hasn\'t posted classes and districts for this sport.</div>';
@@ -403,19 +411,22 @@ function districtsView(){
   <p class="note" style="padding:12px 4px 0">Classes and districts come from MSHSAA. Where MSHSAA posts district points (football), teams are ordered by them; otherwise by record against district teams, then overall record and Ranky rating. Fan-added games with scores count.</p>`;
 }
 function conferencesView(){
-  const S=sp(),confs=getConfs();
+  const S=sp(),confs=allConfs().map(c=>({...c,teams:c.members.map(s=>teamOf(s)).filter(Boolean)})).filter(c=>c.teams.length||!c.builtin)
+    .sort((a,b)=>(b.teams.some(t=>isF(t.s))-a.teams.some(t=>isF(t.s)))||a.name.localeCompare(b.name));
+  if(st.confPick&&!confs.some(c=>String(c.id)===st.confPick))st.confPick='';
   if(st.editConf){const c=st.editConf;
     return `<div class="form" style="padding:0"><label>Conference name</label><input id="cfName" maxlength="60" value="${esc(c.name)}" placeholder="e.g. Metro League">
       <label>Schools (${c.members.length})</label>${c.members.map(s=>`<div class="mine"><div class="tx">${logo(s)}<b>${esc(c.names[s]||teamOf(s)?.name||'School '+s)}</b></div><button class="addsc" style="color:var(--mute)" data-cfdel="${esc(s)}">Remove</button></div>`).join('')}
       <button class="fbtn on" id="cfAdd" style="margin-top:12px">+ Add a school</button>
       <div class="err" id="cfErr"></div><button class="fbtn" id="cfSave">Save conference</button>
-      ${c.id?'<button class="fbtn on" id="cfDelete" style="margin-top:8px">Delete conference</button>':''}<button class="fbtn on" id="cfCancel" style="margin-top:8px">Cancel</button></div>`;
+      ${c.id||c.base?'<button class="fbtn on" id="cfDelete" style="margin-top:8px">Delete conference</button>':''}<button class="fbtn on" id="cfCancel" style="margin-top:8px">Cancel</button></div>`;
   }
-  const list=confs.map(c=>{const teams=c.members.map(s=>teamOf(s)).filter(Boolean);
-    return `<h2>${esc(c.name)}<small><button class="addsc" data-cfedit="${esc(c.id)}">Edit</button></small></h2>${teams.length?standingsTable(teams,'In conf.'):'<div class="note" style="padding:0 4px">None of these schools play this sport.</div>'}`}).join('');
-  return `${list||'<div class="empty"><b>Set up your conferences</b>MSHSAA doesn\'t publish conference lists, so add the conferences you follow and pick their schools once. Ranky keeps the standings up to date from then on.</div>'}
+  const shown=st.confPick?confs.filter(c=>String(c.id)===st.confPick):confs;
+  const list=shown.map(c=>`<h2>${esc(c.name)}<small><button class="addsc" data-cfedit="${esc(c.id)}">Edit</button></small></h2>${c.teams.length?standingsTable(c.teams,'In conf.'):'<div class="note" style="padding:0 4px">None of these schools play this sport.</div>'}`).join('');
+  return `${confs.length?`<div class="form" style="padding:0 0 4px"><select id="cfPick"><option value="">All conferences (${confs.length})</option>${confs.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===st.confPick?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`:''}
+  ${list||'<div class="empty"><b>Set up your conferences</b>MSHSAA doesn\'t publish conference lists, so add the conferences you follow and pick their schools once. Ranky keeps the standings up to date from then on.</div>'}
     <button class="fbtn" id="cfNew" style="margin-top:14px">+ New conference</button>
-    <p class="note" style="padding:12px 4px 0">Conference record counts games between schools in the same conference. Conferences are saved on this phone and work across every sport.</p>`;
+    <p class="note" style="padding:12px 4px 0">Conference record counts games between schools in the same conference. Built-in conference lists come from Wikipedia and may be out of date; tap Edit to fix one (your version is saved on this phone). Conferences with a team you follow are listed first.</p>`;
 }
 function rankings(){
   const view=st.rview||'power';
@@ -588,12 +599,13 @@ function bind(){
   document.querySelectorAll('[data-dcls]').forEach(b=>b.onclick=()=>{st.dcls=b.dataset.dcls;render()});
   document.querySelectorAll('.stand tr[data-team]').forEach(e=>e.onclick=()=>openTeam(e.dataset.team));
   const cn=$('#cfNew');if(cn)cn.onclick=()=>{st.editConf={id:null,name:'',members:[],names:{}};render()};
-  document.querySelectorAll('[data-cfedit]').forEach(b=>b.onclick=()=>{const c=getConfs().find(x=>String(x.id)===b.dataset.cfedit);if(c){st.editConf={...c,members:[...c.members],names:{...(c.names||{})}};render()}});
+  document.querySelectorAll('[data-cfedit]').forEach(b=>b.onclick=()=>{const c=allConfs().find(x=>String(x.id)===b.dataset.cfedit);if(c){st.editConf=c.builtin?{id:null,base:c.name,name:c.name,members:[...c.members],names:{}}:{...c,members:[...c.members],names:{...(c.names||{})}};render();window.scrollTo(0,0)}});
+  const cp=$('#cfPick');if(cp)cp.onchange=()=>{st.confPick=cp.value;render()};
   const ca=$('#cfAdd');if(ca)ca.onclick=()=>{st.editConf.name=$('#cfName').value;pickSchool('Add a school',p=>{if(p.s&&!st.editConf.members.includes(p.s)){st.editConf.members.push(p.s);st.editConf.names[p.s]=p.name}render()})};
   document.querySelectorAll('[data-cfdel]').forEach(b=>b.onclick=()=>{st.editConf.name=$('#cfName').value;st.editConf.members=st.editConf.members.filter(s=>String(s)!==b.dataset.cfdel);render()});
   const cs=$('#cfSave');if(cs)cs.onclick=()=>{const c=st.editConf;c.name=$('#cfName').value.trim();if(!c.name){$('#cfErr').textContent='Give the conference a name.';return}if(c.members.length<2){$('#cfErr').textContent='Add at least two schools.';return}
-    const all=getConfs();if(!c.id){c.id=Date.now();all.push(c)}else{const i=all.findIndex(x=>x.id===c.id);all[i]=c}setConfs(all);st.editConf=null;render()};
-  const cd=$('#cfDelete');if(cd)cd.onclick=()=>{setConfs(getConfs().filter(x=>x.id!==st.editConf.id));st.editConf=null;render()};
+    let all=getConfs();if(c.base)all=all.filter(x=>x.base!==c.base||x.id===c.id);if(!c.id){c.id=Date.now();all.push(c)}else{const i=all.findIndex(x=>x.id===c.id);all[i]=c}setConfs(all);st.confPick=st.confPick?String(c.id):'';st.editConf=null;render()};
+  const cd=$('#cfDelete');if(cd)cd.onclick=()=>{const c=st.editConf;let all=getConfs().filter(x=>x.id!==c.id||!c.id);if(c.base){all=all.filter(x=>x.base!==c.base);all.push({id:Date.now(),base:c.base,name:c.name,members:[],hidden:true})}setConfs(all);st.editConf=null;render()};
   const cc=$('#cfCancel');if(cc)cc.onclick=()=>{st.editConf=null;render()};
   document.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.stopPropagation();toggle(b.dataset.star);render()});
   document.querySelectorAll('#view [data-team]').forEach(e=>e.onclick=()=>openTeam(e.dataset.team));
