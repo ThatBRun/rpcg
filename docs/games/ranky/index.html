@@ -204,7 +204,7 @@ function ago(iso){const m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)re
 const SPORT={};let LOGOS={};
 const logo=(s,cls='lg')=>s&&LOGOS[s]?`<img class="${cls}" src="logos/${encodeURIComponent(s)}.png" alt="" loading="lazy" onerror="this.remove()">`:'';
 async function getJSON(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
-const BUILD='2026-12-06a';
+const BUILD='2026-12-06b';
 // if a newer Ranky has been published, reload once so phones don't keep an old saved copy
 async function checkVersion(){try{const v=await getJSON('version.json');if(v&&v.v&&v.v!==BUILD&&!sessionStorage.getItem('ranky-reloaded-'+v.v)){sessionStorage.setItem('ranky-reloaded-'+v.v,'1');location.replace(location.pathname+'?v='+encodeURIComponent(v.v))}}catch(e){}}
 async function load(){
@@ -344,6 +344,12 @@ function teamGames(t){
   }
   return out.sort((a,b)=>a.date.localeCompare(b.date));
 }
+// record from the full schedule, fan-added games included
+function recOf(s,row){
+  const t=teamOf(s);if(!t)return row?`${row.w}-${row.l}${row.t?'-'+row.t:''}`:'0-0';
+  let w=0,l=0,ti=0;for(const g of teamGames(t)){if(!g.opp||!g.result||g.us==null)continue;if(g.result==='W')w++;else if(g.result==='L')l++;else ti++}
+  return `${w}-${l}${ti?'-'+ti:''}`;
+}
 function teamTile(t){
   const r=rankOf(t.s)||{w:0,l:0,t:0};
   const tg=teamGames(t);
@@ -351,7 +357,7 @@ function teamTile(t){
   const last=[...tg].reverse().find(g=>g.us!=null&&g.date<=today());
   const line=last?`${last.result} ${last.us}-${last.them} vs ${last.opp}`:next?`Next: ${fmtMD(next.date)} vs ${next.opp}`:`Class ${t.cls??'?'} · District ${t.dist??'?'}`;
   return `<div class="tile" data-team="${t.s}"><div class="av">${logo(t.s,'lgA')||esc((t.name||'?')[0])}</div><div class="tx"><b>${esc(t.name)}</b><span>${esc(line)}</span></div>
-  <div class="big">${r.w}-${r.l}${r.t?'-'+r.t:''}<small>${r.rank?'#'+r.rank:'unranked'}</small></div>
+  <div class="big">${recOf(t.s,r)}<small>${r.rank?'#'+r.rank:'unranked'}</small></div>
   <button class="star ${isF(t.s)?'on':''}" data-star="${t.s}" aria-label="Follow ${esc(t.name)}">${isF(t.s)?'★':'☆'}</button></div>`;
 }
 function following(){
@@ -369,7 +375,7 @@ function rankings(){
   const rows=(S.rankings||[]).filter(r=>r.gp>0&&(st.cls==='All'||teamOf(r.s)?.cls===st.cls));
   return `<div class="seg">${classes.map(c=>`<button class="${c===st.cls?'on':''}" data-cls="${esc(c)}">${c==='All'?'All classes':'Class '+esc(c)}</button>`).join('')}</div>
   <h2>Ranky ${esc(S.name)} rankings<small>${rows.length} teams</small></h2>
-  ${rows.length?`<div class="ladder">${rows.map((r,i)=>{const t=teamOf(r.s);return `<div class="row" data-team="${r.s}"><div class="pos">${i+1}</div>${logo(r.s,'lgR')}<div class="tm"><b>${esc(t?.name)}${isF(r.s)?' <span style="color:var(--yel)">★</span>':''}</b><span>${r.w}-${r.l}${r.t?'-'+r.t:''} · Class ${esc(t?.cls??'?')} Dist ${esc(t?.dist??'?')}</span></div><div class="pts">${r.pts>0?'+':''}${r.pts.toFixed(1)}<small>rating</small></div></div>`}).join('')}</div>
+  ${rows.length?`<div class="ladder">${rows.map((r,i)=>{const t=teamOf(r.s);return `<div class="row" data-team="${r.s}"><div class="pos">${i+1}</div>${logo(r.s,'lgR')}<div class="tm"><b>${esc(t?.name)}${isF(r.s)?' <span style="color:var(--yel)">★</span>':''}</b><span>${recOf(r.s,r)} · Class ${esc(t?.cls??'?')} Dist ${esc(t?.dist??'?')}</span></div><div class="pts">${r.pts>0?'+':''}${r.pts.toFixed(1)}<small>rating</small></div></div>`}).join('')}</div>
   <p class="note" style="padding:12px 4px 0">Ranky Power Rating: every game counts by how much a team won or lost by (blowouts are capped and winning adds a bonus), adjusted for how good its opponents are and for home court. Each class starts from its own average, learned from games between classes, so teams with only a game or two lean on their class until more results come in. The rating is about how many points better than an average team it is.</p>`:'<div class="empty"><b>No results yet</b>Rankings start after the first scores come in.</div>'}`;
 }
 function postseason(){
@@ -441,7 +447,7 @@ function openTeam(s){
   const draw=()=>{bg.innerHTML=`<div class="sheet" role="dialog" aria-label="${esc(t.name)}"><div class="th"><button class="x" aria-label="Close">✕</button>
     <div style="color:var(--org);font-weight:700;font-size:13px">${esc(sp().name)} · ${esc(t.year||'')}</div>${logo(s,'lgT')}<h3>${esc(t.name)}</h3>
     <div class="sub">Class ${esc(t.cls??'?')} · District ${esc(t.dist??'?')}</div>
-    <div class="stats"><div><b>${r.w}-${r.l}${r.t?'-'+r.t:''}</b><span>Record</span></div><div><b>${r.rank?'#'+r.rank:'—'}</b><span>Ranky</span></div><div><b>${r.gp?(r.pts>0?'+':'')+r.pts.toFixed(1):'—'}</b><span>Rating</span></div><div><b>${r.gp?Math.round((r.pf-r.pa)/r.gp):'—'}</b><span>Avg margin</span></div></div>
+    <div class="stats"><div><b>${recOf(s,r)}</b><span>Record</span></div><div><b>${r.rank?'#'+r.rank:'—'}</b><span>Ranky</span></div><div><b>${r.gp?(r.pts>0?'+':'')+r.pts.toFixed(1):'—'}</b><span>Rating</span></div><div><b>${r.gp?Math.round((r.pf-r.pa)/r.gp):'—'}</b><span>Avg margin</span></div></div>
     <button class="fbtn ${isF(s)?'on':''}" id="fb">${isF(s)?'★ Following':'☆ Follow'}</button></div>
     <div class="sched"><h2 style="margin-left:0">Full schedule</h2>${teamGames(t).map(g=>`<div class="sg ${g.oppS&&teamOf(g.oppS)?'link':''}" ${g.oppS&&teamOf(g.oppS)?`data-open="${g.oppS}"`:''}>
       <div class="dt"><span>${fmtDay(g.date)}</span><b>${fmtMD(g.date)}</b></div>
