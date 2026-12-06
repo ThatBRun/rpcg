@@ -214,7 +214,7 @@ function ago(iso){const m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)re
 const SPORT={};let LOGOS={};
 const logo=(s,cls='lg')=>s&&LOGOS[s]?`<img class="${cls}" src="logos/${encodeURIComponent(s)}.png" alt="" loading="lazy" onerror="this.remove()">`:'';
 async function getJSON(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
-const BUILD='2026-12-06d';
+const BUILD='2026-12-06e';
 // if a newer Ranky has been published, reload once so phones don't keep an old saved copy
 async function checkVersion(){try{const v=await getJSON('version.json');if(v&&v.v&&v.v!==BUILD&&!sessionStorage.getItem('ranky-reloaded-'+v.v)){sessionStorage.setItem('ranky-reloaded-'+v.v,'1');location.replace(location.pathname+'?v='+encodeURIComponent(v.v))}}catch(e){}}
 async function load(){
@@ -396,8 +396,9 @@ let DEFCONF=null;
 // built-in conferences (from Wikipedia's Missouri conference lists) plus your own; your edits replace a built-in one
 function allConfs(){
   const mine=getConfs(),over=new Set(mine.filter(c=>c.base).map(c=>c.base));
-  const builtin=(DEFCONF?.conferences||[]).filter(d=>!over.has(d.name)).map(d=>({id:'d:'+d.name,name:d.name,members:d.members,builtin:true}));
-  return builtin.concat(mine.filter(c=>!c.hidden));
+  const key=d=>d.name+(d.sports?' #'+d.sports.join(','):'');
+  const builtin=(DEFCONF?.conferences||[]).filter(d=>!d.sports||d.sports.map(String).includes(String(st.sport))).filter(d=>!over.has(key(d))).map(d=>({id:'d:'+key(d),key:key(d),name:d.name,members:d.members,sports:d.sports,builtin:true}));
+  return builtin.concat(mine.filter(c=>!c.hidden&&(!c.sports||c.sports.map(String).includes(String(st.sport)))));
 }
 function districtsView(){
   const S=sp(),classes=[...new Set(Object.values(S.teams).map(t=>t.cls).filter(Boolean))].sort();
@@ -426,7 +427,7 @@ function conferencesView(){
   return `${confs.length?`<div class="form" style="padding:0 0 4px"><select id="cfPick"><option value="">All conferences (${confs.length})</option>${confs.map(c=>`<option value="${esc(c.id)}" ${String(c.id)===st.confPick?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`:''}
   ${list||'<div class="empty"><b>Set up your conferences</b>MSHSAA doesn\'t publish conference lists, so add the conferences you follow and pick their schools once. Ranky keeps the standings up to date from then on.</div>'}
     <button class="fbtn" id="cfNew" style="margin-top:14px">+ New conference</button>
-    <p class="note" style="padding:12px 4px 0">Conference record counts games between schools in the same conference. Built-in conference lists come from Wikipedia and may be out of date; tap Edit to fix one (your version is saved on this phone). Conferences with a team you follow are listed first.</p>`;
+    <p class="note" style="padding:12px 4px 0">Conference record counts games between schools in the same conference. Built-in conferences come from Wikipedia, and St. Louis Suburban pools (Yellow, Red, Green, Blue, Orange) come from the Suburban Conference's 2026–28 alignment, which differs by sport. They may be out of date; tap Edit to fix one (your version is saved on this phone). Conferences with a team you follow are listed first.</p>`;
 }
 function rankings(){
   const view=st.rview||'power';
@@ -599,7 +600,7 @@ function bind(){
   document.querySelectorAll('[data-dcls]').forEach(b=>b.onclick=()=>{st.dcls=b.dataset.dcls;render()});
   document.querySelectorAll('.stand tr[data-team]').forEach(e=>e.onclick=()=>openTeam(e.dataset.team));
   const cn=$('#cfNew');if(cn)cn.onclick=()=>{st.editConf={id:null,name:'',members:[],names:{}};render()};
-  document.querySelectorAll('[data-cfedit]').forEach(b=>b.onclick=()=>{const c=allConfs().find(x=>String(x.id)===b.dataset.cfedit);if(c){st.editConf=c.builtin?{id:null,base:c.name,name:c.name,members:[...c.members],names:{}}:{...c,members:[...c.members],names:{...(c.names||{})}};render();window.scrollTo(0,0)}});
+  document.querySelectorAll('[data-cfedit]').forEach(b=>b.onclick=()=>{const c=allConfs().find(x=>String(x.id)===b.dataset.cfedit);if(c){st.editConf=c.builtin?{id:null,base:c.key,sports:c.sports,name:c.name,members:[...c.members],names:{}}:{...c,members:[...c.members],names:{...(c.names||{})}};render();window.scrollTo(0,0)}});
   const cp=$('#cfPick');if(cp)cp.onchange=()=>{st.confPick=cp.value;render()};
   const ca=$('#cfAdd');if(ca)ca.onclick=()=>{st.editConf.name=$('#cfName').value;pickSchool('Add a school',p=>{if(p.s&&!st.editConf.members.includes(p.s)){st.editConf.members.push(p.s);st.editConf.names[p.s]=p.name}render()})};
   document.querySelectorAll('[data-cfdel]').forEach(b=>b.onclick=()=>{st.editConf.name=$('#cfName').value;st.editConf.members=st.editConf.members.filter(s=>String(s)!==b.dataset.cfdel);render()});
