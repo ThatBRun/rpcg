@@ -118,6 +118,12 @@ nav button.on{color:var(--yel)}
 .sg .rs.W{color:var(--yel)}.sg .rs.L{color:var(--loss)}
 .sg.link{cursor:pointer}
 .note{font-size:12px;color:var(--mute);padding:14px 16px 0}
+.day{position:relative}
+.day .fd{position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--org)}
+.day.on .fd{background:#111}
+.mine{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.mine .tx{flex:1}
+.mine .tx span{display:block;font-size:12px;color:var(--mute)}
 .tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.04em;padding:2px 6px;border-radius:6px;background:rgba(255,196,0,.16);color:var(--yel);margin-left:6px}
 .addsc{color:var(--org);font-weight:700;font-size:12px;min-height:28px}
 .fab{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:7;background:var(--org);color:#111;font-weight:800;border-radius:99px;padding:13px 18px;box-shadow:0 8px 24px rgba(0,0,0,.5);min-height:48px}
@@ -171,6 +177,8 @@ const LS='ranky-v1';
 let saved={};try{saved=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
 const st={tab:saved.tab||'scores',sport:saved.sport||null,follow:saved.follow||{},day:null,cls:'All',q:'',bmode:'post',bk:null};
 try{st.me=localStorage.getItem('ranky-me')||''}catch(e){st.me=''}
+try{const d=JSON.parse(localStorage.getItem('ranky-day')||'null');if(d&&Date.now()-d.at<12*3600e3&&d.sport===st.sport)st.day=d.day}catch(e){}
+const keepDay=()=>{try{localStorage.setItem('ranky-day',JSON.stringify({sport:st.sport,day:st.day,at:Date.now()}))}catch(e){}};
 const persist=()=>{try{localStorage.setItem(LS,JSON.stringify({tab:st.tab,sport:st.sport,follow:st.follow}))}catch(e){}};
 let DATA=null;
 const $=s=>document.querySelector(s);
@@ -296,8 +304,11 @@ function scores(){
   if(!st.day||!days.includes(st.day)){const t=today();st.day=days.find(d=>d>=t)||days[days.length-1];
     const past=days.filter(d=>d<=t);if(past.length&&gs.some(g=>g.date===past[past.length-1]&&g.final)&&!days.includes(t))st.day=past[past.length-1]}
   const list=gs.filter(g=>g.date===st.day).sort((a,b)=>((isF(b.home.s)||isF(b.away.s))-(isF(a.home.s)||isF(a.away.s))));
-  return `<div class="days" id="days">${days.map(d=>`<button class="day ${d===st.day?'on':''}" data-day="${d}"><span>${fmtDay(d)}</span><b>${dObj(d).getDate()}</b><span>${dObj(d).toLocaleDateString(undefined,{month:'short'})}</span></button>`).join('')}</div>
+  const fanDays=new Set(gs.filter(g=>g.fan).map(g=>g.date));
+  const mine=shared()?[]:(COMM.reports[st.sport]||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
+  return `<div class="days" id="days">${days.map(d=>`<button class="day ${d===st.day?'on':''}" data-day="${d}">${fanDays.has(d)?'<i class="fd"></i>':''}<span>${fmtDay(d)}</span><b>${dObj(d).getDate()}</b><span>${dObj(d).toLocaleDateString(undefined,{month:'short'})}</span></button>`).join('')}</div>
   <h2>${fmtMD(st.day)}<small>${list.length} game${list.length===1?'':'s'}</small></h2>${list.map(gameCard).join('')}
+  ${mine.length?`<h2>Games and scores you added<small>${mine.length}</small></h2>${mine.map(r=>`<div class="mine"><div class="tx"><b>${esc(r.away_name)} at ${esc(r.home_name)}</b><span>${fmtMD(r.date)}${r.away_score!=null?` · ${esc(r.away_score)}-${esc(r.home_score)}`:''}</span></div><button class="addsc" data-goday="${esc(r.date)}">Show</button><button class="addsc" style="color:var(--mute)" data-delmine="${esc(r.id)}">Remove</button></div>`).join('')}`:''}
   <button class="fab" data-addgame>+ Add game</button>`;
 }
 
@@ -440,7 +451,7 @@ function openForm(pre){
       away_score:as===''?null:+as,home_score:hs===''?null:+hs,location:v('loc')||pre?.l||null,event:v('ev')||pre?.e||null,author:v('who')||null,source:v('src')||null};
     if(v('who')){st.me=v('who');try{localStorage.setItem('ranky-me',st.me)}catch(e){}}
     const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='Saving…';
-    try{await addRow('ranky_reports',row);close();st.day=row.date;render()}
+    try{await addRow('ranky_reports',row);close();st.day=row.date;keepDay();render()}
     catch(err){btn.disabled=false;btn.textContent='Try again';bg.querySelector('#gfErr').textContent='Couldn\'t save: '+err.message}
   };
   document.body.appendChild(bg);
@@ -450,7 +461,9 @@ function toggle(s){const k=st.sport+':'+s;if(st.follow[k])delete st.follow[k];el
 function bind(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;persist();render();window.scrollTo(0,0)});
   document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=async()=>{st.sport=b.dataset.sp;st.day=null;st.cls='All';persist();render();await loadSport(st.sport);await loadCommunity(st.sport);render()});
-  document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{st.day=b.dataset.day;render()});
+  document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{st.day=b.dataset.day;keepDay();render()});
+  document.querySelectorAll('[data-goday]').forEach(b=>b.onclick=()=>{st.day=b.dataset.goday;keepDay();render();window.scrollTo(0,0)});
+  document.querySelectorAll('[data-delmine]').forEach(b=>b.onclick=async()=>{const d=localDB();d.reports=d.reports.filter(r=>String(r.id)!==b.dataset.delmine);saveLocal(d);COMM.loaded[st.sport]=false;await loadCommunity(st.sport,true);render()});
   document.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{st.cls=b.dataset.cls;render()});
   document.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.stopPropagation();toggle(b.dataset.star);render()});
   document.querySelectorAll('#view [data-team]').forEach(e=>e.onclick=()=>openTeam(e.dataset.team));
