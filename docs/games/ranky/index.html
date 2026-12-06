@@ -130,6 +130,16 @@ nav button.on{color:var(--yel)}
 .picker .pr img{width:32px;height:32px;object-fit:contain;flex:none}
 .picker .pr .ini{width:32px;height:32px;border-radius:8px;background:var(--card2);display:grid;place-items:center;font:800 16px "Barlow Condensed",sans-serif;color:var(--org);flex:none}
 .picker .pr span{display:block;font-size:12px;color:var(--mute)}
+.stand{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:6px}
+.stand th{font-size:11px;color:var(--mute);font-weight:600;text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
+.stand th:nth-child(2),.stand td:nth-child(2){text-align:left}
+.stand td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stand td:first-child{color:var(--mute);width:22px}
+.stand td:nth-child(2){white-space:normal;width:100%}
+.stand td:nth-child(3){color:var(--yel);font-weight:700}
+.stand tr{cursor:pointer}
+.st-n{display:flex;align-items:center;font-weight:600}
+.mine .tx{display:flex;align-items:center}
 .day{position:relative}
 .day .fd{position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--org)}
 .day.on .fd{background:#111}
@@ -204,7 +214,7 @@ function ago(iso){const m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)re
 const SPORT={};let LOGOS={};
 const logo=(s,cls='lg')=>s&&LOGOS[s]?`<img class="${cls}" src="logos/${encodeURIComponent(s)}.png" alt="" loading="lazy" onerror="this.remove()">`:'';
 async function getJSON(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
-const BUILD='2026-12-06b';
+const BUILD='2026-12-06c';
 // if a newer Ranky has been published, reload once so phones don't keep an old saved copy
 async function checkVersion(){try{const v=await getJSON('version.json');if(v&&v.v&&v.v!==BUILD&&!sessionStorage.getItem('ranky-reloaded-'+v.v)){sessionStorage.setItem('ranky-reloaded-'+v.v,'1');location.replace(location.pathname+'?v='+encodeURIComponent(v.v))}}catch(e){}}
 async function load(){
@@ -369,14 +379,59 @@ function following(){
   ${up.length?`<h2>Coming up</h2>${up.map(g=>`<div style="font-size:12px;color:var(--mute);margin:0 4px 4px">${fmtMD(g.date)}</div>`+gameCard(g)).join('')}`:''}
   ${rec.length?`<h2>Latest results</h2>${rec.map(g=>`<div style="font-size:12px;color:var(--mute);margin:0 4px 4px">${fmtMD(g.date)}</div>`+gameCard(g)).join('')}`:''}`;
 }
+function recVs(t,ids){let w=0,l=0,ti=0;for(const g of teamGames(t)){if(!g.opp||!g.result||g.us==null||!ids.has(String(g.oppS)))continue;if(g.result==='W')w++;else if(g.result==='L')l++;else ti++}return{w,l,t:ti,s:`${w}-${l}${ti?'-'+ti:''}`,pct:w+l+ti?(w+ti/2)/(w+l+ti):-1}}
+function recAll(t){const r=recVs(t,{has:()=>true});return r}
+function standingsTable(teams,label){
+  const ids=new Set(teams.map(t=>String(t.s)));
+  const rows=teams.map(t=>{const rk=rankOf(t.s);return{t,inn:recVs(t,ids),all:recAll(t),rk,mp:rk?.mshsaa}}).sort((a,b)=>
+    (b.mp??-1e9)-(a.mp??-1e9)||(b.inn.pct-a.inn.pct)||(b.all.pct-a.all.pct)||((b.rk?.pts??-99)-(a.rk?.pts??-99)));
+  const hasMp=rows.some(r=>r.mp!=null);
+  return `<table class="stand"><thead><tr><th>#</th><th>Team</th><th>${esc(label)}</th><th>All</th><th>${hasMp?'MSHSAA pts':'Rating'}</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-team="${r.t.s}"><td>${i+1}</td><td><div class="st-n">${logo(r.t.s)}${esc(r.t.name)}</div></td><td>${r.inn.s}</td><td>${r.all.s}</td><td>${hasMp?(r.mp!=null?esc(r.mp):'—'):(r.rk?(r.rk.pts>0?'+':'')+r.rk.pts.toFixed(1):'—')}</td></tr>`).join('')}</tbody></table>`;
+}
+const CONF='ranky-conferences';
+const getConfs=()=>{try{return JSON.parse(localStorage.getItem(CONF)||'[]')}catch(e){return[]}};
+const setConfs=c=>{try{localStorage.setItem(CONF,JSON.stringify(c))}catch(e){}};
+function districtsView(){
+  const S=sp(),classes=[...new Set(Object.values(S.teams).map(t=>t.cls).filter(Boolean))].sort();
+  if(!classes.length)return '<div class="empty"><b>No districts yet</b>MSHSAA hasn\'t posted classes and districts for this sport.</div>';
+  const mine=Object.values(S.teams).find(t=>isF(t.s)&&t.cls);
+  if(!classes.includes(st.dcls))st.dcls=mine?.cls||classes[0];
+  const inCls=Object.values(S.teams).filter(t=>t.cls===st.dcls&&t.dist!=null);
+  const dists=[...new Set(inCls.map(t=>t.dist))].sort((a,b)=>a-b);
+  return `<div class="seg">${classes.map(c=>`<button class="${c===st.dcls?'on':''}" data-dcls="${esc(c)}">Class ${esc(c)}</button>`).join('')}</div>
+  ${dists.map(d=>`<h2>Class ${esc(st.dcls)} · District ${esc(d)}<small>${inCls.filter(t=>t.dist===d).length} teams</small></h2>${standingsTable(inCls.filter(t=>t.dist===d),'In district')}`).join('')}
+  <p class="note" style="padding:12px 4px 0">Classes and districts come from MSHSAA. Where MSHSAA posts district points (football), teams are ordered by them; otherwise by record against district teams, then overall record and Ranky rating. Fan-added games with scores count.</p>`;
+}
+function conferencesView(){
+  const S=sp(),confs=getConfs();
+  if(st.editConf){const c=st.editConf;
+    return `<div class="form" style="padding:0"><label>Conference name</label><input id="cfName" maxlength="60" value="${esc(c.name)}" placeholder="e.g. Metro League">
+      <label>Schools (${c.members.length})</label>${c.members.map(s=>`<div class="mine"><div class="tx">${logo(s)}<b>${esc(c.names[s]||teamOf(s)?.name||'School '+s)}</b></div><button class="addsc" style="color:var(--mute)" data-cfdel="${esc(s)}">Remove</button></div>`).join('')}
+      <button class="fbtn on" id="cfAdd" style="margin-top:12px">+ Add a school</button>
+      <div class="err" id="cfErr"></div><button class="fbtn" id="cfSave">Save conference</button>
+      ${c.id?'<button class="fbtn on" id="cfDelete" style="margin-top:8px">Delete conference</button>':''}<button class="fbtn on" id="cfCancel" style="margin-top:8px">Cancel</button></div>`;
+  }
+  const list=confs.map(c=>{const teams=c.members.map(s=>teamOf(s)).filter(Boolean);
+    return `<h2>${esc(c.name)}<small><button class="addsc" data-cfedit="${esc(c.id)}">Edit</button></small></h2>${teams.length?standingsTable(teams,'In conf.'):'<div class="note" style="padding:0 4px">None of these schools play this sport.</div>'}`}).join('');
+  return `${list||'<div class="empty"><b>Set up your conferences</b>MSHSAA doesn\'t publish conference lists, so add the conferences you follow and pick their schools once. Ranky keeps the standings up to date from then on.</div>'}
+    <button class="fbtn" id="cfNew" style="margin-top:14px">+ New conference</button>
+    <p class="note" style="padding:12px 4px 0">Conference record counts games between schools in the same conference. Conferences are saved on this phone and work across every sport.</p>`;
+}
 function rankings(){
+  const view=st.rview||'power';
+  const top=`<div class="seg">${[['power','Power rankings'],['dist','District standings'],['conf','Conference standings']].map(([k,l])=>`<button class="${k===view?'on':''}" data-rview="${k}">${l}</button>`).join('')}</div>`;
+  if(view==='dist')return top+districtsView();
+  if(view==='conf')return top+conferencesView();
+  return top+powerView();
+}
+function powerView(){
   const S=sp();const classes=['All',...[...new Set(Object.values(S.teams).map(t=>t.cls).filter(Boolean))].sort()];
   if(!classes.includes(st.cls))st.cls='All';
   const rows=(S.rankings||[]).filter(r=>r.gp>0&&(st.cls==='All'||teamOf(r.s)?.cls===st.cls));
   return `<div class="seg">${classes.map(c=>`<button class="${c===st.cls?'on':''}" data-cls="${esc(c)}">${c==='All'?'All classes':'Class '+esc(c)}</button>`).join('')}</div>
   <h2>Ranky ${esc(S.name)} rankings<small>${rows.length} teams</small></h2>
   ${rows.length?`<div class="ladder">${rows.map((r,i)=>{const t=teamOf(r.s);return `<div class="row" data-team="${r.s}"><div class="pos">${i+1}</div>${logo(r.s,'lgR')}<div class="tm"><b>${esc(t?.name)}${isF(r.s)?' <span style="color:var(--yel)">★</span>':''}</b><span>${recOf(r.s,r)} · Class ${esc(t?.cls??'?')} Dist ${esc(t?.dist??'?')}</span></div><div class="pts">${r.pts>0?'+':''}${r.pts.toFixed(1)}<small>rating</small></div></div>`}).join('')}</div>
-  <p class="note" style="padding:12px 4px 0">Ranky Power Rating: every game counts by how much a team won or lost by (blowouts are capped and winning adds a bonus), adjusted for how good its opponents are and for home court. Each class starts from its own average, learned from games between classes, so teams with only a game or two lean on their class until more results come in. The rating is about how many points better than an average team it is.</p>`:'<div class="empty"><b>No results yet</b>Rankings start after the first scores come in.</div>'}`;
+  <p class="note" style="padding:12px 4px 0">Ranky Power Rating: every game counts by how much a team won or lost by (blowouts are capped and winning adds a bonus), adjusted for how good its opponents are and for home court. Each class starts from its own average, learned from games between classes, so teams with only a game or two lean on their class until more results come in. The rating is about how many points better than an average team it is. Early in the season, last season's results (from MSHSAA's season records) count like a few games, so proven teams don't start from zero.</p>`:'<div class="empty"><b>No results yet</b>Rankings start after the first scores come in.</div>'}`;
 }
 function postseason(){
   const gs=allGames().filter(g=>g.event&&POST.test(g.event));
@@ -529,6 +584,17 @@ function bind(){
   document.querySelectorAll('[data-goday]').forEach(b=>b.onclick=()=>{st.day=b.dataset.goday;keepDay();render();window.scrollTo(0,0)});
   document.querySelectorAll('[data-delmine]').forEach(b=>b.onclick=async()=>{const d=localDB();d.reports=d.reports.filter(r=>String(r.id)!==b.dataset.delmine);saveLocal(d);COMM.loaded[st.sport]=false;await loadCommunity(st.sport,true);render()});
   document.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{st.cls=b.dataset.cls;render()});
+  document.querySelectorAll('[data-rview]').forEach(b=>b.onclick=()=>{st.rview=b.dataset.rview;st.editConf=null;render()});
+  document.querySelectorAll('[data-dcls]').forEach(b=>b.onclick=()=>{st.dcls=b.dataset.dcls;render()});
+  document.querySelectorAll('.stand tr[data-team]').forEach(e=>e.onclick=()=>openTeam(e.dataset.team));
+  const cn=$('#cfNew');if(cn)cn.onclick=()=>{st.editConf={id:null,name:'',members:[],names:{}};render()};
+  document.querySelectorAll('[data-cfedit]').forEach(b=>b.onclick=()=>{const c=getConfs().find(x=>String(x.id)===b.dataset.cfedit);if(c){st.editConf={...c,members:[...c.members],names:{...(c.names||{})}};render()}});
+  const ca=$('#cfAdd');if(ca)ca.onclick=()=>{st.editConf.name=$('#cfName').value;pickSchool('Add a school',p=>{if(p.s&&!st.editConf.members.includes(p.s)){st.editConf.members.push(p.s);st.editConf.names[p.s]=p.name}render()})};
+  document.querySelectorAll('[data-cfdel]').forEach(b=>b.onclick=()=>{st.editConf.name=$('#cfName').value;st.editConf.members=st.editConf.members.filter(s=>String(s)!==b.dataset.cfdel);render()});
+  const cs=$('#cfSave');if(cs)cs.onclick=()=>{const c=st.editConf;c.name=$('#cfName').value.trim();if(!c.name){$('#cfErr').textContent='Give the conference a name.';return}if(c.members.length<2){$('#cfErr').textContent='Add at least two schools.';return}
+    const all=getConfs();if(!c.id){c.id=Date.now();all.push(c)}else{const i=all.findIndex(x=>x.id===c.id);all[i]=c}setConfs(all);st.editConf=null;render()};
+  const cd=$('#cfDelete');if(cd)cd.onclick=()=>{setConfs(getConfs().filter(x=>x.id!==st.editConf.id));st.editConf=null;render()};
+  const cc=$('#cfCancel');if(cc)cc.onclick=()=>{st.editConf=null;render()};
   document.querySelectorAll('[data-star]').forEach(b=>b.onclick=e=>{e.stopPropagation();toggle(b.dataset.star);render()});
   document.querySelectorAll('#view [data-team]').forEach(e=>e.onclick=()=>openTeam(e.dataset.team));
   const q=$('#q');if(q){q.oninput=()=>{st.q=q.value;const pos=q.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)}}
