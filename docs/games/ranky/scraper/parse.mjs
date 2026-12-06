@@ -173,6 +173,7 @@ const classKey = c => (/man/i.test(String(c)) ? '0' : String(parseInt(c) || 3));
 const CLASS_SEED = { '6': 6, '5': 4, '4': 2, '3': 0, '2': -2, '1': -4, '0': -5 };
 
 export function rank(teams, opts = {}) {
+  const last = opts.last || {}; // last season's margin per game, by school id (MSHSAA season records)
   const ids = Object.keys(teams);
   const games = [], seen = new Set();
   for (const t of Object.values(teams)) {
@@ -186,6 +187,13 @@ export function rank(teams, opts = {}) {
   const margins = games.map(g => Math.abs(g.m)).sort((x, y) => x - y);
   const median = margins.length ? margins[Math.floor(margins.length / 2)] : 10;
   const cap = Math.max(2, median * 1.5), unit = cap / 12, hfa = 0.08 * cap, lam = opts.shrink ?? 2;
+  // last season counts like about four games until this season's results take over
+  const lamLast = opts.shrinkLast ?? 4;
+  const lastClamp = m => Math.max(-1.5 * cap, Math.min(1.5 * cap, m));
+  const lastMean = {};
+  for (const i of ids) { const m = last[i]; if (m == null) continue; const c = classKey(teams[i].cls); (lastMean[c] ||= []).push(lastClamp(m)); }
+  for (const c of Object.keys(lastMean)) lastMean[c] = lastMean[c].reduce((a, b) => a + b, 0) / lastMean[c].length;
+  const teamPrior = i => { const c = classKey(teams[i].cls), base = prior[c] ?? 0, m = last[i]; return m == null ? base : base + 0.8 * (lastClamp(m) - (lastMean[c] ?? 0)); };
   const adj = Object.fromEntries(ids.map(i => [i, []]));
   for (const g of games) {
     const e = Math.max(-cap, Math.min(cap, g.m)) + 0.15 * cap * Math.sign(g.m);
@@ -195,10 +203,10 @@ export function rank(teams, opts = {}) {
   const r = Object.fromEntries(ids.map(i => [i, prior[classKey(teams[i].cls)] ?? 0]));
   for (let it = 0; it < 200; it++) {
     for (const i of ids) {
-      const p = prior[classKey(teams[i].cls)] ?? 0, n = adj[i].length;
-      let sum = lam * p;
+      const p = teamPrior(i), n = adj[i].length, w = last[i] == null ? lam : lamLast;
+      let sum = w * p;
       for (const [o, e, h] of adj[i]) sum += e + r[o] - h * hfa;
-      r[i] = sum / (n + lam);
+      r[i] = sum / (n + w);
     }
     if (it % 20 === 19) {
       for (const c of Object.keys(prior)) {
@@ -235,7 +243,7 @@ export function parseSeasonRecords(html) {
     if (heads.includes('school') && heads.includes('class')) {
       const f = name => heads.findIndex(h => h === name);
       const g = (...names) => heads.findIndex(h => names.includes(h));
-      idx = { school: f('school'), cls: f('class'), dist: f('district'), w: g('wins', 'win', 'w'), l: g('losses', 'loss', 'l'), t: g('ties', 'tie', 't'), pts: g('points', 'pts'), pf: f('pf'), pa: f('pa') };
+      idx = { school: f('school'), cls: f('class'), dist: f('district'), w: g('wins', 'win', 'w'), l: g('losses', 'loss', 'l'), t: g('ties', 'tie', 't'), pts: g('points', 'pts'), pf: f('pf'), pa: f('pa'), mov: f('mov') };
       continue;
     }
     if (!idx || idx.school < 0) continue;
@@ -244,10 +252,16 @@ export function parseSeasonRecords(html) {
     if (!id || !sc.text) continue;
     const num = i => (i >= 0 && cells[i] && cells[i].text !== '') ? Number(cells[i].text.replace(/[^\d.-]/g, '')) : null;
     const logo = (decode(sc.raw).match(/<img[^>]*src=["']([^"']*\/Logos\/[^"']*)["']/i) || [])[1] || null;
-    out.push({ s: +id[1], name: sc.text, logo: logo ? new URL(logo, 'https://www.mshsaa.org/').href : null, cls: idx.cls >= 0 ? cells[idx.cls]?.text || null : null, dist: num(idx.dist), w: num(idx.w), l: num(idx.l), t: num(idx.t), pts: num(idx.pts), pf: num(idx.pf), pa: num(idx.pa) });
+    out.push({ s: +id[1], name: sc.text, logo: logo ? new URL(logo, 'https://www.mshsaa.org/').href : null, cls: idx.cls >= 0 ? cells[idx.cls]?.text || null : null, dist: num(idx.dist), w: num(idx.w), l: num(idx.l), t: num(idx.t), pts: num(idx.pts), pf: num(idx.pf), pa: num(idx.pa), mov: num(idx.mov) });
   }
   const seen = new Set();
   return out.filter(r => !seen.has(r.s) && seen.add(r.s));
+}
+
+// the school year the season records page is showing, e.g. 2026 for 2026-2027
+export function recordsYear(html) {
+  const m = html.match(/<option[^>]*selected[^>]*value="(\d{4})"/i) || html.match(/<option[^>]*value="(\d{4})"[^>]*selected/i);
+  return m ? +m[1] : null;
 }
 
 /* ---------- daily scoreboard (all games that day, incl. district/state tournament games) ----------

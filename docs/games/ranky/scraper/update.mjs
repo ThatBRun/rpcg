@@ -7,7 +7,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSchedule, parseSeasonRecords, parseScoreboard, rank } from './parse.mjs';
+import { parseSchedule, parseSeasonRecords, parseScoreboard, recordsYear, rank } from './parse.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -22,6 +22,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 /* ---------- fetch ---------- */
 const getPage = (s, alg) => getUrl(`${BASE}?s=${s}&alg=${alg}`, `s${s}-alg${alg}`);
 const getBoard = (alg, mmddyyyy) => getUrl(`https://www.mshsaa.org/Activities/ScoreboardMap.aspx?alg=${alg}&date=${mmddyyyy}`, `board-alg${alg}-${mmddyyyy}`);
+const getRecordsYear = (alg, y) => getUrl(`https://www.mshsaa.org/Activities/SeasonRecords.aspx?alg=${alg}&year=${y}`, `records-alg${alg}-${y}`);
 const getRecords = alg => getUrl(`https://www.mshsaa.org/Activities/SeasonRecords.aspx?alg=${alg}`, `records-alg${alg}`);
 async function getUrl(url, tag) {
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -68,6 +69,7 @@ const BUDGET = CONFIG.maxPagesPerRun || 550;   // ~15 minutes at 1.5s per page
 const MAX_TEAMS = CONFIG.maxTeamsPerSport || 150;
 const near = d => { const t = new Date(d + 'T12:00:00').getTime(); return t > NOW - 2 * DAY && t < NOW + 1 * DAY; };
 
+const lastSeasons = {};
 // 0) every team in every sport, with class, district, record and MSHSAA points (one page per sport)
 const records = {};
 for (const [alg, sportName] of Object.entries(CONFIG.sports)) {
@@ -76,6 +78,22 @@ for (const [alg, sportName] of Object.entries(CONFIG.sports)) {
   const rows = html ? parseSeasonRecords(html) : [];
   if (rows.length) records[alg] = rows;
   console.log(`[${sportName}] ${rows.length} teams on MSHSAA season records`);
+  // last season's margin per game for every school, refreshed weekly (helps early-season rankings)
+  const year = html ? recordsYear(html) : null;
+  const had = previous?.sports?.[alg]?.lastSeason;
+  if (year && (!had || had.year !== year - 1 || Date.now() - (had.at || 0) > 7 * 864e5)) {
+    const lh = await getRecordsYear(alg, year - 1);
+    await sleep(DELAY_MS);
+    const lr = lh ? parseSeasonRecords(lh) : [];
+    const mov = {};
+    for (const r of lr) {
+      const gp = (r.w || 0) + (r.l || 0) + (r.t || 0);
+      const m = r.mov != null ? r.mov : (gp && r.pf != null && r.pa != null ? (r.pf - r.pa) / gp : null);
+      if (m != null && gp >= 3) mov[r.s] = Math.round(m * 100) / 100;
+    }
+    if (Object.keys(mov).length) lastSeasons[alg] = { year: year - 1, at: Date.now(), mov };
+    console.log(`  last season (${year - 1}): ${Object.keys(mov).length} schools`);
+  }
 }
 
 // 0b) daily scoreboards: yesterday, today, tomorrow (Missouri time) - every game, with tournament names, times and places
@@ -150,7 +168,8 @@ for (const [alg, sportName] of Object.entries(CONFIG.sports)) {
   if (!Object.keys(teams).length) continue;
   // rankings: Ranky Power Rating from every game; MSHSAA's own record and points ride along when it has them
   const byRec = Object.fromEntries(recs.map(r => [r.s, r]));
-  const rankings = rank(teams).map(x => {
+  const lastSeason = lastSeasons[alg] || previous?.sports?.[alg]?.lastSeason || null;
+  const rankings = rank(teams, { last: lastSeason?.mov || {} }).map(x => {
     const r = byRec[x.s];
     return r && r.pts != null ? { ...x, mshsaa: r.pts } : x;
   });
@@ -164,7 +183,7 @@ for (const [alg, sportName] of Object.entries(CONFIG.sports)) {
   }
   const cutoff = ctDay(-10);
   const scoreboard = [...board.values()].filter(g => g.date >= cutoff).sort((a, b) => a.date.localeCompare(b.date));
-  data.sports[alg] = { name: sportName, teams, records: recs, rankings, scoreboard };
+  data.sports[alg] = { name: sportName, teams, records: recs, rankings, scoreboard, ...(lastSeason ? { lastSeason } : {}) };
 }
 
 await mkdir(dirname(OUT), { recursive: true });
