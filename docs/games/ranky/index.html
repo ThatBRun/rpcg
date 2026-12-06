@@ -118,6 +118,18 @@ nav button.on{color:var(--yel)}
 .sg .rs.W{color:var(--yel)}.sg .rs.L{color:var(--loss)}
 .sg.link{cursor:pointer}
 .note{font-size:12px;color:var(--mute);padding:14px 16px 0}
+.pickbtn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font-size:16px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:48px}
+.pickbtn img{width:28px;height:28px;object-fit:contain}
+.pickbtn.empty{color:var(--mute)}
+.pickbtn:disabled{opacity:.8}
+.picker{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 14px 0}
+.picker .ph{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.picker .ph b{font:800 24px "Barlow Condensed",sans-serif;flex:1}
+.picker .pl{flex:1;overflow:auto;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.picker .pr{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 4px;border-bottom:1px solid var(--line);min-height:52px}
+.picker .pr img{width:32px;height:32px;object-fit:contain;flex:none}
+.picker .pr .ini{width:32px;height:32px;border-radius:8px;background:var(--card2);display:grid;place-items:center;font:800 16px "Barlow Condensed",sans-serif;color:var(--org);flex:none}
+.picker .pr span{display:block;font-size:12px;color:var(--mute)}
 .day{position:relative}
 .day .fd{position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--org)}
 .day.on .fd{background:#111}
@@ -312,10 +324,27 @@ function scores(){
   <button class="fab" data-addgame>+ Add game</button>`;
 }
 
+// a team's schedule plus games and scores fans added for it
+function teamGames(t){
+  const out=t.games.slice(),nm=t.name.toLowerCase();
+  for(const r of COMM.reports[st.sport]||[]){
+    const isAway=r.away_s?String(r.away_s)===String(t.s):r.away_name.toLowerCase()===nm;
+    const isHome=r.home_s?String(r.home_s)===String(t.s):r.home_name.toLowerCase()===nm;
+    if(!isAway&&!isHome)continue;
+    const opp=isAway?r.home_name:r.away_name,oppS=(isAway?r.home_s:r.away_s)||teamByName(opp)?.s||null;
+    const us=isAway?r.away_score:r.home_score,them=isAway?r.home_score:r.away_score;
+    const result=us!=null&&them!=null?(us>them?'W':us<them?'L':'T'):null;
+    const i=out.findIndex(g=>g.date===r.date&&g.opp&&(String(g.oppS)===String(oppS)||g.opp.toLowerCase()===opp.toLowerCase()));
+    if(i>=0){if(out[i].us==null&&result)out[i]={...out[i],us,them,result,fan:true}}
+    else out.push({date:r.date,opp,oppS,ha:isAway?'A':'H',time:r.time||null,result,us:result?us:null,them:result?them:null,event:r.event||null,fan:true});
+  }
+  return out.sort((a,b)=>a.date.localeCompare(b.date));
+}
 function teamTile(t){
   const r=rankOf(t.s)||{w:0,l:0,t:0};
-  const next=t.games.find(g=>g.us==null&&g.opp&&g.date>=today());
-  const last=[...t.games].reverse().find(g=>g.us!=null);
+  const tg=teamGames(t);
+  const next=tg.find(g=>g.us==null&&g.opp&&g.date>=today());
+  const last=[...tg].reverse().find(g=>g.us!=null&&g.date<=today());
   const line=last?`${last.result} ${last.us}-${last.them} vs ${last.opp}`:next?`Next: ${fmtMD(next.date)} vs ${next.opp}`:`Class ${t.cls??'?'} · District ${t.dist??'?'}`;
   return `<div class="tile" data-team="${t.s}"><div class="av">${logo(t.s,'lgA')||esc((t.name||'?')[0])}</div><div class="tx"><b>${esc(t.name)}</b><span>${esc(line)}</span></div>
   <div class="big">${r.w}-${r.l}${r.t?'-'+r.t:''}<small>${r.rank?'#'+r.rank:'unranked'}</small></div>
@@ -410,9 +439,9 @@ function openTeam(s){
     <div class="sub">Class ${esc(t.cls??'?')} · District ${esc(t.dist??'?')}</div>
     <div class="stats"><div><b>${r.w}-${r.l}${r.t?'-'+r.t:''}</b><span>Record</span></div><div><b>${r.rank?'#'+r.rank:'—'}</b><span>Ranky</span></div><div><b>${r.gp?(r.pts>0?'+':'')+r.pts.toFixed(1):'—'}</b><span>Rating</span></div><div><b>${r.gp?Math.round((r.pf-r.pa)/r.gp):'—'}</b><span>Avg margin</span></div></div>
     <button class="fbtn ${isF(s)?'on':''}" id="fb">${isF(s)?'★ Following':'☆ Follow'}</button></div>
-    <div class="sched"><h2 style="margin-left:0">Full schedule</h2>${t.games.map(g=>`<div class="sg ${g.oppS&&teamOf(g.oppS)?'link':''}" ${g.oppS&&teamOf(g.oppS)?`data-open="${g.oppS}"`:''}>
+    <div class="sched"><h2 style="margin-left:0">Full schedule</h2>${teamGames(t).map(g=>`<div class="sg ${g.oppS&&teamOf(g.oppS)?'link':''}" ${g.oppS&&teamOf(g.oppS)?`data-open="${g.oppS}"`:''}>
       <div class="dt"><span>${fmtDay(g.date)}</span><b>${fmtMD(g.date)}</b></div>
-      <div class="op"><b>${g.opp?(g.ha==='A'?'at ':'vs ')+esc(g.opp):esc(g.event||'Event')}</b><span>${g.us==null?esc(g.time||'TBD'):''}${g.oppS&&rankOf(g.oppS)?(g.us==null?' · ':'')+'Ranked #'+rankOf(g.oppS).rank:''}</span></div>
+      <div class="op"><b>${g.opp?(g.ha==='A'?'at ':'vs ')+esc(g.opp):esc(g.event||'Event')}${g.fan?'<span class="tag">FAN</span>':''}</b><span>${g.us==null?esc(g.time||'TBD'):''}${g.oppS&&rankOf(g.oppS)?(g.us==null?' · ':'')+'Ranked #'+rankOf(g.oppS).rank:''}</span></div>
       <div class="rs ${g.result||''}">${g.us!=null?`${g.result} ${g.us}-${g.them}`:''}</div></div>`).join('')||'<div class="empty">No games posted yet.</div>'}</div>
     <p class="note">Schedule and scores from MSHSAA's public team pages.${r.mshsaa!=null?` MSHSAA district points: ${esc(r.mshsaa)}.`:''}</p></div>`;
     bg.querySelector('.x').onclick=()=>bg.remove();
@@ -429,10 +458,11 @@ function openForm(pre){
   bg.innerHTML=`<div class="sheet" role="dialog" aria-label="${isScore?'Add score':'Add game'}"><div class="th"><button class="x" aria-label="Close">✕</button>
     <div style="color:var(--org);font-weight:700;font-size:13px">${esc(S.name)}</div><h3>${isScore?'Add a score':'Add a game'}</h3>
     <div class="sub">${isScore?'Final score for a game that already happened.':'A game MSHSAA doesn\'t list yet. Leave the score empty if it hasn\'t been played.'}</div></div>
-    <form class="form" id="gf" autocomplete="off"><datalist id="fnames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <form class="form" id="gf" autocomplete="off">
     <div class="two"><div><label>Date</label><input name="date" type="date" required value="${esc(pre?.d||st.day||today())}" ${isScore?'readonly':''}></div><div><label>Time</label><input name="time" placeholder="7:00 PM" value="${esc(pre?.t&&pre.t!=='TBD'?pre.t:'')}"></div></div>
-    <label>Away team</label><input name="away" list="fnames" required maxlength="70" value="${esc(pre?.a||'')}" ${isScore?'readonly':''}>
-    <label>Home team</label><input name="home" list="fnames" required maxlength="70" value="${esc(pre?.h||'')}" ${isScore?'readonly':''}>
+    ${['away','home'].map(side=>{const nm=side==='away'?pre?.a:pre?.h,sid=side==='away'?pre?.as:pre?.hs;return `<label>${side==='away'?'Away':'Home'} team</label>
+    <button type="button" class="pickbtn ${nm?'':'empty'}" data-side="${side}" ${isScore?'disabled':''}>${nm?logo(sid)+esc(nm):'Choose a school'}</button>
+    <input type="hidden" name="${side}" value="${esc(nm||'')}"><input type="hidden" name="${side}_s" value="${esc(sid||'')}">`}).join('')}
     <div class="two"><div><label>Away score</label><input name="as" type="number" min="0" max="999" inputmode="numeric" ${isScore?'required':''}></div><div><label>Home score</label><input name="hs" type="number" min="0" max="999" inputmode="numeric" ${isScore?'required':''}></div></div>
     ${isScore?'':`<label>Place (optional)</label><input name="loc" maxlength="70" placeholder="Town, MO"><label>Tournament (optional)</label><input name="ev" maxlength="70">`}
     <label>Link to the post with the score (optional)</label><input name="src" type="url" maxlength="300" placeholder="Paste an Instagram, Facebook or X link">
@@ -440,13 +470,19 @@ function openForm(pre){
     <div class="err" id="gfErr"></div><button class="fbtn" type="submit">${isScore?'Submit score':'Add game'}</button></form></div>`;
   const close=()=>bg.remove();
   bg.querySelector('.x').onclick=close;bg.addEventListener('click',e=>{if(e.target===bg)close()});
+  bg.querySelectorAll('[data-side]').forEach(btn=>btn.onclick=()=>pickSchool(btn.dataset.side==='away'?'Away team':'Home team',pick=>{
+    const side=btn.dataset.side,f=bg.querySelector('#gf');
+    f.elements[side].value=pick.name;f.elements[side+'_s'].value=pick.s||'';
+    btn.classList.remove('empty');btn.innerHTML=logo(pick.s)+esc(pick.name)+(pick.s?'':' <span class="tag">NOT LISTED</span>');
+  }));
   bg.querySelector('#gf').onsubmit=async e=>{
     e.preventDefault();const f=new FormData(e.target),v=k=>String(f.get(k)||'').trim();
     const as=v('as'),hs=v('hs');
     if((as==='')!==(hs==='')){bg.querySelector('#gfErr').textContent='Enter both scores, or leave both empty.';return}
     if(v('src')&&!/^https:\/\/\S+$/i.test(v('src'))){bg.querySelector('#gfErr').textContent='The link should start with https://';return}
+    if(!v('away')||!v('home')){bg.querySelector('#gfErr').textContent='Choose both schools.';return}
     if(v('away').toLowerCase()===v('home').toLowerCase()){bg.querySelector('#gfErr').textContent='Pick two different teams.';return}
-    const at=teamByName(v('away')),ht=teamByName(v('home'));
+    const at=(v('away_s')&&teamOf(v('away_s')))||teamByName(v('away')),ht=(v('home_s')&&teamOf(v('home_s')))||teamByName(v('home'));
     const row={sport:st.sport,date:v('date'),time:v('time')||null,away_name:at?.name||v('away'),away_s:pre?.as||at?.s||null,home_name:ht?.name||v('home'),home_s:pre?.hs||ht?.s||null,
       away_score:as===''?null:+as,home_score:hs===''?null:+hs,location:v('loc')||pre?.l||null,event:v('ev')||pre?.e||null,author:v('who')||null,source:v('src')||null};
     if(v('who')){st.me=v('who');try{localStorage.setItem('ranky-me',st.me)}catch(e){}}
@@ -455,6 +491,24 @@ function openForm(pre){
     catch(err){btn.disabled=false;btn.textContent='Try again';bg.querySelector('#gfErr').textContent='Couldn\'t save: '+err.message}
   };
   document.body.appendChild(bg);
+}
+function pickSchool(title,done){
+  const S=sp(),all=Object.values(S.teams).sort((a,b)=>a.name.localeCompare(b.name));
+  const el=document.createElement('div');el.className='picker';el.setAttribute('role','dialog');el.setAttribute('aria-label',title);
+  el.innerHTML=`<div class="ph"><b>${esc(title)}</b><button class="addsc" data-cancel style="font-size:15px">Cancel</button></div>
+    <input type="search" placeholder="Search ${all.length} schools" autocomplete="off" maxlength="70"><div class="pl"></div>`;
+  const q=el.querySelector('input'),list=el.querySelector('.pl');
+  const draw=()=>{const t=q.value.trim().toLowerCase();
+    const hits=(t?all.filter(x=>x.name.toLowerCase().includes(t)):all).slice(0,120);
+    const exact=t&&all.some(x=>x.name.toLowerCase()===t);
+    list.innerHTML=hits.map(x=>`<button class="pr" data-s="${esc(x.s)}">${logo(x.s,'')||`<div class="ini">${esc(x.name[0])}</div>`}<div><b>${esc(x.name)}</b><span>Class ${esc(x.cls??'?')} · District ${esc(x.dist??'?')}</span></div></button>`).join('')
+      +(t&&!exact?`<button class="pr" data-other><div class="ini">+</div><div><b>Use “${esc(q.value.trim())}”</b><span>A school that isn't in the list (out of state, JV, club…)</span></div></button>`:'')
+      +(!hits.length&&!t?'<div class="empty">No schools loaded for this sport yet.</div>':'');
+    list.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const x=teamOf(b.dataset.s);el.remove();done({s:x.s,name:x.name})});
+    const o=list.querySelector('[data-other]');if(o)o.onclick=()=>{el.remove();done({s:null,name:q.value.trim()})};
+  };
+  q.oninput=draw;el.querySelector('[data-cancel]').onclick=()=>el.remove();
+  document.body.appendChild(el);draw();setTimeout(()=>q.focus(),50);
 }
 function toggle(s){const k=st.sport+':'+s;if(st.follow[k])delete st.follow[k];else st.follow[k]=1;persist()}
 
