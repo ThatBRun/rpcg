@@ -261,8 +261,8 @@ function allGames(){
   for(const r of COMM.reports[st.sport]||[]){
     const key=nkey(r.date,r.away_name,r.home_name),hasScore=r.away_score!=null&&r.home_score!=null;
     const g=seen.get(key);
-    if(g){if(!g.final&&hasScore){g.away={...g.away,score:r.away_score};g.home={...g.home,score:r.home_score};g.final=true;g.fan='score'}}
-    else seen.set(key,{date:r.date,time:r.time||'TBD',event:r.event||null,location:r.location||null,final:hasScore,fan:'game',neutral:!r.location,
+    if(g){if(!g.final&&hasScore){g.away={...g.away,score:r.away_score};g.home={...g.home,score:r.home_score};g.final=true;g.fan='score';g.src=r.source||null}}
+    else seen.set(key,{date:r.date,time:r.time||'TBD',event:r.event||null,location:r.location||null,final:hasScore,fan:'game',src:r.source||null,neutral:!r.location,
       away:{s:r.away_s||teamByName(r.away_name)?.s||null,name:r.away_name,score:r.away_score},home:{s:r.home_s||teamByName(r.home_name)?.s||null,name:r.home_name,score:r.home_score}});
   }
   return[...seen.values()].sort((a,b)=>a.date.localeCompare(b.date));
@@ -286,7 +286,7 @@ function gameCard(g){
   const line=(x,o)=>{const w=g.final&&x.score>o.score,l=g.final&&x.score<o.score,r=x.s&&rankOf(x.s);
     return `<div class="gt ${w?'w':l?'l':''}" ${x.s&&teamOf(x.s)?`data-team="${x.s}"`:''}><div class="nm">${r?`<span class="rk">${r.rank}</span>`:''}${logo(x.s)}${esc(x.name)}${isF(x.s)?' <span style="color:var(--yel)">★</span>':''}</div><div class="sc">${g.final?x.score:''}</div></div>`};
   return `<div class="game ${fol?'fol':''}">${line(g.away,g.home)}${line(g.home,g.away)}
-  <div class="gmeta"><span>${g.final?'<span class="fin">FINAL</span>':esc(g.time||'TBD')}${g.fan?`<span class="tag">${g.fan==='score'?'FAN SCORE':'FAN ADDED'}</span>`:''}</span><span>${!g.final&&g.date<=today()?`<button class="addsc" data-addscore="${esc(JSON.stringify({d:g.date,a:g.away.name,as:g.away.s,h:g.home.name,hs:g.home.s,t:g.time||'',l:g.location||'',e:g.event||''}))}">+ Add score</button>`:g.location?esc(g.location):g.neutral?'':'at '+esc(g.home.name)}</span></div>${g.event?`<div class="ev">${esc(g.event)}</div>`:''}</div>`;
+  <div class="gmeta"><span>${g.final?'<span class="fin">FINAL</span>':esc(g.time||'TBD')}${g.fan?`<span class="tag">${g.fan==='score'?'FAN SCORE':'FAN ADDED'}</span>`:''}${g.src&&/^https:\/\//i.test(g.src)?` <a class="addsc" href="${esc(g.src)}" target="_blank" rel="noopener">See post</a>`:''}</span><span>${!g.final&&g.date<=today()?`<button class="addsc" data-addscore="${esc(JSON.stringify({d:g.date,a:g.away.name,as:g.away.s,h:g.home.name,hs:g.home.s,t:g.time||'',l:g.location||'',e:g.event||''}))}">+ Add score</button>`:g.location?esc(g.location):g.neutral?'':'at '+esc(g.home.name)}</span></div>${g.event?`<div class="ev">${esc(g.event)}</div>`:''}</div>`;
 }
 
 function scores(){
@@ -424,6 +424,7 @@ function openForm(pre){
     <label>Home team</label><input name="home" list="fnames" required maxlength="70" value="${esc(pre?.h||'')}" ${isScore?'readonly':''}>
     <div class="two"><div><label>Away score</label><input name="as" type="number" min="0" max="999" inputmode="numeric" ${isScore?'required':''}></div><div><label>Home score</label><input name="hs" type="number" min="0" max="999" inputmode="numeric" ${isScore?'required':''}></div></div>
     ${isScore?'':`<label>Place (optional)</label><input name="loc" maxlength="70" placeholder="Town, MO"><label>Tournament (optional)</label><input name="ev" maxlength="70">`}
+    <label>Link to the post with the score (optional)</label><input name="src" type="url" maxlength="300" placeholder="Paste an Instagram, Facebook or X link">
     <label>Your name (optional)</label><input name="who" maxlength="30" value="${esc(st.me||'')}">
     <div class="err" id="gfErr"></div><button class="fbtn" type="submit">${isScore?'Submit score':'Add game'}</button></form></div>`;
   const close=()=>bg.remove();
@@ -432,10 +433,11 @@ function openForm(pre){
     e.preventDefault();const f=new FormData(e.target),v=k=>String(f.get(k)||'').trim();
     const as=v('as'),hs=v('hs');
     if((as==='')!==(hs==='')){bg.querySelector('#gfErr').textContent='Enter both scores, or leave both empty.';return}
+    if(v('src')&&!/^https:\/\/\S+$/i.test(v('src'))){bg.querySelector('#gfErr').textContent='The link should start with https://';return}
     if(v('away').toLowerCase()===v('home').toLowerCase()){bg.querySelector('#gfErr').textContent='Pick two different teams.';return}
     const at=teamByName(v('away')),ht=teamByName(v('home'));
     const row={sport:st.sport,date:v('date'),time:v('time')||null,away_name:at?.name||v('away'),away_s:pre?.as||at?.s||null,home_name:ht?.name||v('home'),home_s:pre?.hs||ht?.s||null,
-      away_score:as===''?null:+as,home_score:hs===''?null:+hs,location:v('loc')||pre?.l||null,event:v('ev')||pre?.e||null,author:v('who')||null};
+      away_score:as===''?null:+as,home_score:hs===''?null:+hs,location:v('loc')||pre?.l||null,event:v('ev')||pre?.e||null,author:v('who')||null,source:v('src')||null};
     if(v('who')){st.me=v('who');try{localStorage.setItem('ranky-me',st.me)}catch(e){}}
     const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='Saving…';
     try{await addRow('ranky_reports',row);close();st.day=row.date;render()}
