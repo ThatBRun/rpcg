@@ -9,7 +9,7 @@
       "subtitle": "Run a Missouri high school program",
       "description": "Take over a Missouri high school basketball program and build a dynasty — now with an NBA 2K-style look and The Locker Room: your hometown newspaper, scouting reports, season projections, the team group chat, a play whiteboard, PA starting-lineup intros, banners and trophies. Recruit, play the season, and chase the MSHSAA state title.",
       "genre": "Sports",
-      "version": "3.4.1",
+      "version": "3.4.5",
       "launch": "web",
       "url": "games/bm27/index.html",
       "iconURL": "icons/bm27.png",
@@ -79,10 +79,10 @@
       "id": "rampace-chess",
       "title": "RamPace Chess",
       "shortName": "Chess",
-      "subtitle": "9 variants, endgame drills and your own Elo",
-      "description": "Play chess your way. Take on RamBot at any strength from 400 to 2800 Elo, or pass the phone for 2-player games. Nine variants: Standard, Chess960, Crazyhouse, King of the Hill, Three-Check, Atomic, Antichess, Horde and Racing Kings. Endgame trainer with 11 drills (Queen mate, Lucena, Philidor, Bishop + Knight and more), random endgames, and a Board Editor to copy the position from your real board and play it out or get the best move. Bullet to classical clocks, hints, takebacks, and a real Elo rating that moves after every rated game, plus full stats: wins, losses, draws, checkmates, stalemates, checks, captures, streaks and recent games with PGN.",
+      "subtitle": "Character bots, real Stockfish, 9 variants",
+      "description": "Play chess your way. New in 1.1: character bots with their own personalities and trash talk: Martin, Grandma Rose, Hype Hank, Mittens the cat, The Professor, the real Stockfish engine, and GPT, who plays like the ChatGPT memes (spawning pawns, teleporting pieces, even capturing your king). Or pick RamBot at any Elo from 400 to 2800, or pass the phone for 2-player games. Nine variants: Standard, Chess960, Crazyhouse, King of the Hill, Three-Check, Atomic, Antichess, Horde and Racing Kings. Endgame trainer with 11 drills, random endgames, and a Board Editor that copies your real board and finds the best move with Stockfish. Clocks, hints, takebacks, a real Elo rating and full stats, now with your record against every character.",
       "genre": "Strategy",
-      "version": "1.0",
+      "version": "1.1",
       "launch": "web",
       "url": "games/rampace-chess/index.html",
       "iconURL": "icons/rampace-chess.png",
@@ -91,7 +91,7 @@
         "#070D1C"
       ],
       "featured": true,
-      "updated": "Nov 2026"
+      "updated": "Dec 2026"
     },
     {
       "id": "orbit-hop",

@@ -3,7 +3,7 @@
    Season, MySchool, Dynasty, saves and school logos keep running through their original code. */
 (()=>{'use strict';
 if(window.__BM27_V280__)return;window.__BM27_V280__=true;
-const VERSION='3.4.1';
+const VERSION='3.4.5';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const has=v=>typeof v!=='undefined';
@@ -159,6 +159,7 @@ function renderDashboard(){
 
 /* ---------- 2K rating badges in every table with an OVR / POT column ---------- */
 function tier(v){v=Number(v)||0;return v>=90?'k2-t-gal':v>=85?'k2-t-ame':v>=80?'k2-t-gold':v>=70?'k2-t-silver':'k2-t-bronze'}
+document.addEventListener('click',e=>{if(e.target.closest?.('#sidebar .nav,#k2HubSub [data-k],#k2HubGroups [data-group]'))setTimeout(()=>{try{badgeTables(document.querySelector('#game .page.active')||document)}catch{}},80)},true);
 function badgeTables(root){
   for(const table of (root||document).querySelectorAll('#game table, .rd-roster-list table')){
     const heads=[...table.querySelectorAll('thead th')];const cols=heads.map((h,i)=>/^(OVR|POT|POTENTIAL|OVERALL)$/i.test(h.textContent.trim())?i:-1).filter(i=>i>=0);if(!cols.length)continue;
@@ -196,7 +197,7 @@ window.addEventListener('gamepadconnected',()=>{if(!pad.on){pad.on=1;requestAnim
 function tick(){
   try{buildMenu()}catch(e){console.warn('BM27 2K menu',e)}
   try{portal()}catch{}
-  try{if(visibleScreen()==='game'){repairHeights();buildHub();renderDashboard();badgeTables()}}catch(e){console.warn('BM27 2K hub',e)}
+  try{if(visibleScreen()==='game'){repairHeights();buildHub();renderDashboard();badgeTables(document.querySelector('#game .page.active')||document)}}catch(e){console.warn('BM27 2K hub',e)}
   clock();
 }
 const mine=n=>{for(let x=n;x;x=x.parentNode){if(x.id==='k2Hub'||x.id==='k2MenuTop'||x.id==='k2MenuInfo'||x.id==='k2NextGame'||x.id==='k2Quick')return true;if(x.dataset?.k2b||x.classList?.contains('k2-tile'))return true}return false};

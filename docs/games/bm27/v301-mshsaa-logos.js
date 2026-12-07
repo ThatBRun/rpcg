@@ -11,7 +11,8 @@ let corsBlocked=false;const raw=new Map();const mem=new Map(),failed=new Set(),q
 const base=n=>String(n||'').replace(/\s+\(\d{4}-\d{2}\)$/,'').trim();
 function entry(name){try{return window.BM27Assign2027?.find?.(base(name))||null}catch{return null}}
 function urlFor(name){const e=entry(name);const p=e&&MAP[e.id];return p?BASE+p:null}
-function keyFor(name){const e=entry(name);return e?e.name:null}
+const keyMemo=new Map();function keyFor(name){const _k=String(name);if(keyMemo.has(_k))return keyMemo.get(_k);const _r=keyForRaw(name);if(keyMemo.size>5000)keyMemo.clear();keyMemo.set(_k,_r);return _r}
+function keyForRaw(name){const e=entry(name);return e?e.name:null}
 
 /* ---------- IndexedDB cache ---------- */
 function db(){return new Promise((ok,no)=>{const q=indexedDB.open(DBN,1);q.onupgradeneeded=()=>q.result.createObjectStore(ST);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
@@ -70,7 +71,7 @@ let bumpT=0;function bump(){if(bumpT)return;bumpT=setTimeout(()=>{bumpT=0;if(!di
   document.querySelectorAll('img[data-brand-school]').forEach(img=>{const k=keyFor(img.dataset.brandSchool);const v=k&&(mem.get(k)||raw.get(k));if(v&&img.src!==v)img.src=v})},350)}
 let onProg=null;function progress(){onProg?.()}
 
-function authentic(){try{return(localStorage.getItem(MODE)||'authentic')==='authentic'}catch{return true}}
+let authMemo={t:0,v:true};function authentic(){const n=Date.now();if(n-authMemo.t<1500)return authMemo.v;let v=true;try{v=(localStorage.getItem(MODE)||'authentic')==='authentic'}catch{}authMemo={t:n,v};return v}
 /* every logo in the game goes through BM27Logos252.svg — this is the hook it asks first */
 window.BM27LogoOverride=name=>{if(!authentic())return null;const k=keyFor(name);if(!k)return null;const v=mem.get(k)||raw.get(k);if(v)return v;if(ready){if(corsBlocked&&urlFor(name)){raw.set(k,urlFor(name));return raw.get(k)}enqueue(name,true)}return null};
 

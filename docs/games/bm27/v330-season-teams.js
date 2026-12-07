@@ -52,7 +52,7 @@ function enforce(s=save()){
   if(late.length&&today<end){const pending=sched.filter(g=>!g.played&&!g.tournamentId&&!isPost(g,s)&&new Date(g.date)>today);
     moved+=squeeze(pending,new Date(today.getTime()+DAY),end,DAY);
     // too many games for the days left: drop the extras
-    for(const g of pending)if(new Date(g.date)>end){const i=sched.indexOf(g);if(i>=0){sched.splice(i,1);removed++}}
+    for(const g of pending)if(new Date(g.date)>end){if(g.seniorNight||eq(g.id,s.seniorNightGameId)){g.date=new Date(end).toISOString();continue}const i=sched.indexOf(g);if(i>=0){sched.splice(i,1);removed++;if(eng&&g.engineGameId)eng.games=eng.games.filter(x=>!eq(x.id,g.engineGameId))}}
     if(eng)for(const g of pending){const eg=g.engineGameId&&eng.games.find(x=>eq(x.id,g.engineGameId));if(eg&&eg.status!=='final')eg.date=g.date}}
   // c) AI regular-season games after Feb 25 move earlier (order kept)
   if(eng){const ai=eng.games.filter(g=>g.status!=='final'&&!g.userVisible&&!g.tournamentId&&!isPost(g,s)&&Number(g.season||s.season)===Number(s.season));

@@ -121,6 +121,7 @@ function ensureUserPointEvents(save,baseRankMap){
 }
 function buildRankings(save=current){
   if(!save)return [];
+  if(window.BM27NationalRank){const rows=window.BM27NationalRank(save);if(rows&&rows.length){const rankMap=new Map(rows.map(r=>[String(r.id),r.rank]));const u=rows.find(r=>r.isUser);if(u)rankMap.set('national-user',u.rank);rankCache={key:'v345',rows,rankMap};window.BM27NationalRankMap=rankMap;window.BM27NationalRankingsAll=rows;return rows}}
   const s=ensureState(save),rows=schoolRows(save),week=seasonWeek(save);
   const localSig=(save.teams||[]).filter(t=>!t.nationalOnly).map(t=>`${t.id}:${t.wins||0}:${t.losses||0}`).join('|');
   const ptsSig=`${s.pointEvents.length}:${eventTotal(save)}`;

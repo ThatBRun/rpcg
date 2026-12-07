@@ -184,13 +184,16 @@ function compactShell(save){
 // (several MB) immediately, which made every day take ~1s on PC and several seconds on phones.
 // Now the write happens once things settle (or instantly when you leave, switch apps or open saves).
 let persistDirty=false,persistTimer=0,persistLastOk=true;
+// v3.4.5: other careers are packed once and reused; the current career is packed once (not twice)
+const persistPack=new WeakMap();
+function packSave(sv){if(sv===current)return JSON.stringify(compactShell(sv));const c=persistPack.get(sv);const k=String(sv?.updatedAt||'')+'|'+String(sv?.day||'');if(c&&c.k===k)return c.json;const json=JSON.stringify(compactShell(sv));persistPack.set(sv,{k,json});return json}
 function persistNow(){
   clearTimeout(persistTimer);persistTimer=0;persistDirty=false;
-  // stringify the shells directly — no extra deep clone of every save
-  const savesJson=JSON.stringify(saves.map(compactShell));
-  BM27Storage.remove('mshsaa_bm27_last_good_save');
+  const parts=saves.map(sv=>packSave(sv));const ci=current?saves.indexOf(current):-1;
+  const savesJson='['+parts.join(',')+']';
   const localOk=BM27Storage.set('mshsaa_bm27_saves',savesJson);
-  if(current)BM27Storage.set('mshsaa_bm27_last_good_save',JSON.stringify(compactShell(current)));
+  // the backup copy is refreshed at most once a minute (or when you leave / switch careers)
+  const nowMs=Date.now();if(current&&(persistNow.force||nowMs-(persistNow.lastBackup||0)>60000||persistNow.lastBackupId!==current.id)){persistNow.lastBackup=nowMs;persistNow.lastBackupId=current.id;BM27Storage.remove('mshsaa_bm27_last_good_save');BM27Storage.set('mshsaa_bm27_last_good_save',ci>=0?parts[ci]:JSON.stringify(compactShell(current)))}persistNow.force=false;
   persistLastOk=localOk;return localOk
 }
 function persist(){
@@ -200,10 +203,10 @@ function persist(){
     if(i>=0)saves[i]=current;else saves.push(current)
   }
   window.cloudGame?.queueCurrentSave?.(current);
-  persistDirty=true;clearTimeout(persistTimer);persistTimer=setTimeout(()=>{try{persistNow()}catch(e){console.warn('BM27 save failed',e)}},1200);
+  persistDirty=true;clearTimeout(persistTimer);persistTimer=setTimeout(()=>{const run=()=>{try{persistNow()}catch(e){console.warn('BM27 save failed',e)}};if(window.requestIdleCallback)requestIdleCallback(run,{timeout:3000});else run()},6000);
   return persistLastOk
 }
-window.BM27FlushSave=()=>{if(persistDirty)return persistNow();return persistLastOk};
+window.BM27FlushSave=()=>{if(persistDirty){persistNow.force=true;return persistNow()}return persistLastOk};
 addEventListener('pagehide',()=>{try{window.BM27FlushSave()}catch{}});
 addEventListener('beforeunload',()=>{try{window.BM27FlushSave()}catch{}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{window.BM27FlushSave()}catch{}});

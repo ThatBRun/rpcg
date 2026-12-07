@@ -139,8 +139,10 @@ function renderSettings(host){const s=save(),v=st(s),S=v.settings;const opt=(k,v
    ${row('autoRivalry','Schedule signed rivals automatically','Every signed rival is put on your schedule each season.',tog('autoRivalry'))}
    ${row('rivalBanner','Rival Meter on the dashboard','Shows the Rival Meter before rivalry games and heated matchups.',tog('rivalBanner'))}
    ${row('jobOffers','Coaching job offers','Other schools can offer you their job after each season (Career page). You can always say no.',tog('jobOffers'))}
+   ${row('repair','Season check','Stuck at the end of the season? This fixes Senior Night, clears ghost games, plays stuck games and draws Districts if they are missing.','<button type="button" class="secondary" id="v340Repair">RUN SEASON CHECK</button>')}
    ${row('uiScale','Interface size','Make everything bigger or smaller.',`<select data-sel="uiScale">${opt('uiScale',[[85,'Small'],[100,'Normal'],[115,'Large'],[130,'Extra large']])}</select>`)}
   </div>`;
+  const rb=host.querySelector('#v340Repair');if(rb)rb.onclick=()=>{try{window.BM27SeasonRepair?.repair?.();renderAll()}catch(e){toast2('Season check failed: '+e.message)}};
   host.querySelectorAll('[data-set]').forEach(i=>i.onchange=()=>{S[i.dataset.set]=i.checked;persist2();toast2('Setting saved.');try{window.BM27V330?.enforce?.()}catch{}});
   host.querySelectorAll('[data-sel]').forEach(i=>i.onchange=()=>{const k=i.dataset.sel;if(k==='difficulty')s.difficulty=i.value;else S[k]=k==='uiScale'?+i.value:i.value;persist2();applyUi(s);toast2('Setting saved.')})}
 page('v340SettingsNav','v340SettingsPage','Settings','Season Settings',renderSettings);

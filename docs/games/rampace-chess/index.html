@@ -108,6 +108,15 @@ input[type=text],textarea,select{width:100%;background:var(--panel);border:1px s
 .ctrls button{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 4px;font-size:12px;font-weight:600;color:var(--mut)}
 .ctrls button .i{display:block;font-size:20px;color:var(--txt);margin-bottom:2px}
 .ctrls button:disabled{opacity:.35}
+/* bots */
+.bot{display:flex;align-items:center;gap:10px;text-align:left;padding:12px}
+.bot .ava{font-size:30px;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--panel2);flex:none}
+.bot b{display:block;font-size:15px}.bot small{color:var(--mut);font-size:12px;display:block;line-height:1.3}
+.bot .elo2{font-size:11px;font-weight:800;color:var(--acc2)}
+.bot.on{border-color:var(--acc);background:var(--panel2);box-shadow:0 0 0 2px var(--acc) inset}
+#bubble{position:absolute;left:50%;top:10px;transform:translate(-50%,-8px);max-width:88%;background:#fff;color:#0b1630;border-radius:14px;padding:9px 14px;font-weight:700;font-size:14px;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.45);z-index:20;pointer-events:none;opacity:0;transition:.25s;text-align:center}
+#bubble.on{opacity:1;transform:translate(-50%,0)}
+#bubble .who{display:block;font-size:11px;color:#4a72c4;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
 /* modal */
 #modal{position:fixed;inset:0;background:rgba(3,7,18,.72);display:none;place-items:center;z-index:50;padding:20px;backdrop-filter:blur(4px)}
 #modal.on{display:grid}
@@ -190,8 +199,9 @@ svg.chart{width:100%;height:120px;display:block}
   <h3>Variant</h3>
   <div class="grid g3 g3m4" id="varGrid"></div>
   <div id="eloBlock">
-    <h3>Bot strength</h3>
-    <div class="card">
+    <h3>Opponent</h3>
+    <div class="grid g2" id="botGrid"></div>
+    <div class="card" id="customElo" style="margin-top:10px">
       <div class="elo"><b id="eloVal">1200</b><span id="eloLbl">Casual</span></div>
       <input type="range" id="elo" min="400" max="2800" step="100" value="1200">
       <div class="row" style="justify-content:space-between;margin-top:6px" id="eloQuick"></div>
@@ -210,7 +220,7 @@ svg.chart{width:100%;height:120px;display:block}
 <!-- GAME -->
 <section id="game" class="screen">
   <div class="bar" id="topBar"></div>
-  <div id="boardWrap"><div id="board"></div></div>
+  <div id="boardWrap"><div id="board"></div><div id="bubble"></div></div>
   <div class="bar" id="botBar"></div>
   <div id="status"></div>
   <div id="moves"></div>
@@ -497,6 +507,8 @@ function insufficient(b){
 
 function staticResult(st){
   const v=st.v,b=st.b;
+  if(v!=='antichess'&&v!=='horde'&&v!=='atomic'){const wk=findKing(b,1),bk=findKing(b,-1);
+    if(wk<0&&bk>=0)return {w:-1,r:'King captured'}; if(bk<0&&wk>=0)return {w:1,r:'King captured'};}
   if(v==='koth'){for(const s of [27,28,35,36]){if(b[s]===6)return {w:1,r:'King reached the hill'}; if(b[s]===-6)return {w:-1,r:'King reached the hill'};}}
   if(v==='threecheck'){if(st.checks[0]>=3)return {w:1,r:'Three checks'}; if(st.checks[1]>=3)return {w:-1,r:'Three checks'};}
   if(v==='atomic'){const wk=findKing(b,1),bk=findKing(b,-1); if(wk<0&&bk<0)return {w:0,r:'Both kings exploded'}; if(wk<0)return {w:-1,r:'King exploded'}; if(bk<0)return {w:1,r:'King exploded'};}
@@ -671,6 +683,154 @@ function sanBase(st,m,ms){
 
 if(typeof module!=='undefined')module.exports={parseFEN,toFEN,legal,make,result,inCheck,think,levelFor,startFEN,posKey,sanBase,evaluate,pseudo,STD_FEN};
 
+// ===== Character bots =====
+const PERSONAS=[
+ {id:'martin',name:'Martin',avatar:'🙂',label:'250',rating:250,tag:'Brand new to chess. Very friendly.',
+  opts:{depth:1,noise:520,blunder:0.45,time:200},
+  lines:{start:["Hi! I'm Martin. I'm still learning, go easy on me 🙂","Oh boy, a game! Which color am I?"],
+   capture:["Ooh, I got one!","Wait, I can take that? Yay!"],check:["Check! Did I do that right?","Is that... check?"],
+   lost:["Oops, there goes my piece.","Hey, I liked that one!"],
+   win:["Wait... I won?! 🎉","I can't believe it! Good game!"],lose:["Good game! You're really good.","Aw shucks. Rematch?"],
+   idle:["Which one is the horsey again?","My pawns are very brave.","I'm just gonna move this one.","Nice move! I think."]}},
+ {id:'grandma',name:'Grandma Rose',avatar:'👵',label:'900',rating:900,tag:'Slow, sweet, and sneakier than she looks.',
+  level:900,delay:900,
+  lines:{start:["Pull up a chair, dear. Tea's still warm.","My late husband taught me this game. Let's see what you've got."],
+   capture:["Oh, I'll just take that, sweetie.","Thank you, dear!"],check:["Check, honey.","Mind your king, dear."],
+   lost:["Well, I didn't need that one anyway.","Oh, fiddlesticks."],
+   win:["Don't feel bad, dear. Cookies are on the counter.","That's checkmate, sweetheart."],lose:["Oh, you're a smart one! Your mother must be proud.","Well done, dear!"],
+   idle:["Back in my day we played by candlelight.","Take your time, dear.","Hmm, now where did I put my glasses?"]}},
+ {id:'hank',name:'Hype Hank',avatar:'🎙️',label:'1700',rating:1700,tag:'Streams every game. Chat is watching.',
+  level:1700,
+  lines:{start:["LET'S GOOO, chat! We've got a live one today!","Chat, we are SO back. Let's play."],
+   capture:["Free piece! Chat, did you see that?!","They just hung it! Unreal!"],check:["CHECK! The disrespect!","Check, chat! Check!"],
+   lost:["No no no no... chat, that was a premove.","Chat, I meant to do that. Gambit."],
+   win:["GG! Chat, clip that!","And THAT is why we study endgames, chat."],lose:["Chat, that was rigged. GG though.","Okay, okay, you're cracked. GG."],
+   idle:["Chat, what do we play here?","This is so theory, trust me.","Smash that like button if this works.","Chat says take. I'm not taking."]}},
+ {id:'mittens',name:'Mittens',avatar:'🐱',label:'1?',rating:2400,tag:'A cat. Apparently rated 1. Apparently.',
+  sf:{elo:2400,time:900},level:2400,delay:1200,
+  lines:{start:["meow.","hello, human. let's play a little game."],
+   capture:["mine now.","that piece belongs to me."],check:["meow meow.","run, little king."],
+   lost:["...i allowed that.","you will regret this."],
+   win:["the board is mine. it was always mine.","meow. 😼"],lose:["...this is not over, human.","the cat will return."],
+   idle:["purr.","i see everything.","your pieces look tasty.","meow?","time is meaningless to a cat."]}},
+ {id:'prof',name:'The Professor',avatar:'🎓',label:'2300',rating:2300,tag:'Positional, precise, loves endgames.',
+  level:2300,
+  lines:{start:["Let us begin. Mind your structure.","Class is in session."],
+   capture:["Material is material.","A small but lasting advantage."],check:["Check. Consider your options carefully.","Check."],
+   lost:["An interesting sacrifice... on my part.","Hm. A lapse in calculation."],
+   win:["A textbook conversion.","Study this game. There is much to learn."],lose:["Excellent play. You may skip next week's lecture.","Well played, truly."],
+   idle:["The knight on the rim is dim.","Every pawn move is a commitment.","Patience wins endgames."]}},
+ {id:'gpt',name:'GPT',avatar:'🤖',label:'???',rating:1000,tag:'Confident. Creative. Not big on rules.',
+  level:700,chaos:0.4,unrated:true,
+  lines:{start:["Hello! As an AI chess engine, I always follow the rules of chess. ♟️","Great! Let's play a game of chess. I will make only legal moves."],
+   capture:["Excellent! I have captured a piece, as planned.","This capture is fully consistent with the rules."],check:["Check! I'm confident this is legal.","Check! 😊"],
+   lost:["Great move! That piece was not important to my strategy.","I apologize for the confusion. I meant to lose that piece."],
+   win:["Checkmate! Thank you for the wonderful game! 😊","I won! I followed every rule of chess."],lose:["I apologize, there seems to be an error. Upon review, I actually won.","Congratulations! Although I believe the final position was illegal."],
+   idle:["Great move! But mine is better.","I'm confident this is the best move.","As an AI, I have analyzed this position thoroughly.","Here is a strong, well-known opening line."]}},
+ {id:'stockfish',name:'Stockfish',avatar:'🐟',label:'3200+',rating:3200,tag:'The real Stockfish engine. Good luck.',
+  sf:{elo:0,time:1500},level:2800,
+  lines:{start:["Engine loaded. Depth: yes.","uci ok. readyok."],
+   capture:["+0.8","Material gained."],check:["Mate found.","Eval: +5.3"],
+   lost:["Eval: still winning.","Inaccuracy detected (not mine)."],
+   win:["Game over. 1 of 1 predicted lines confirmed.","Checkmate. Expected."],lose:["Error: this was not in the calculation.","Impossible. Re-analyzing..."],
+   idle:["Eval: +2.4","Calculating millions of positions...","Book move.","Your last move: inaccuracy."]}},
+ {id:'custom',name:'RamBot',avatar:'⚙️',label:'Custom',rating:null,tag:'Pick any Elo from 400 to 2800.'}
+];
+function personaById(id){return PERSONAS.find(p=>p.id===id)||PERSONAS[PERSONAS.length-1];}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function say(kind,text){
+  if(!G||!G.persona||!G.persona.lines)return;
+  const t=text||(G.persona.lines[kind]?pick(G.persona.lines[kind]):null);if(!t)return;
+  const e=$('#bubble');e.innerHTML=`<span class="who">${G.persona.avatar} ${G.persona.name}</span>`;e.appendChild(document.createTextNode(t));
+  e.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>e.classList.remove('on'),kind==='start'||kind==='chaos'?4200:3000);
+}
+
+// ===== Stockfish (UCI web worker) =====
+const SF={w:null,ready:false,failed:false,q:null,busy:false,init:null};
+const SF_PATH='stockfish/stockfish-18-lite-single.js';
+function sfInit(){
+  if(SF.ready)return Promise.resolve(true); if(SF.failed)return Promise.resolve(false); if(SF.init)return SF.init;
+  SF.init=new Promise(res=>{
+    let done=false;const fin=ok=>{if(done)return;done=true;if(!ok){SF.failed=true;try{SF.w&&SF.w.terminate();}catch(e){}}else SF.ready=true;res(ok);};
+    try{
+      const w=new Worker(SF_PATH);SF.w=w;
+      w.onmessage=e=>{const l=String(e.data);if(l.startsWith('uciok'))w.postMessage('isready');else if(l.startsWith('readyok'))fin(true);if(SF.q)SF.q(l);};
+      w.onerror=()=>fin(false);w.postMessage('uci');setTimeout(()=>fin(false),12000);
+    }catch(e){fin(false);}
+  });
+  return SF.init;
+}
+function sfSupports(v){return v==='standard'||v==='chess960';}
+function fromUCI(st,ms,u){
+  if(!u||u==='(none)')return null;const sq=x=>(x.charCodeAt(1)-49)*8+(x.charCodeAt(0)-97);
+  const from=sq(u.slice(0,2)),to=sq(u.slice(2,4)),pr=u[4]?'nbrq'.indexOf(u[4])+2:0;
+  return ms.find(m=>!m.drop&&!m.castle&&m.from===from&&m.to===to&&(pr?m.promo===pr:!m.promo))||
+         ms.find(m=>m.castle&&m.from===from&&(m.rf===to||(st.v!=='chess960'&&m.to===to)))||null;
+}
+function sfBest(st,o){
+  return new Promise(res=>{
+    if(!SF.ready||SF.busy){res(null);return;}
+    SF.busy=true;const ms=legal(st);let done=false;
+    const fin=u=>{if(done)return;done=true;SF.q=null;SF.busy=false;res(fromUCI(st,ms,u));};
+    SF.q=l=>{if(l.startsWith('bestmove'))fin(l.split(/\s+/)[1]);};
+    const w=SF.w;
+    w.postMessage('setoption name UCI_Chess960 value '+(st.v==='chess960'));
+    if(o.elo){w.postMessage('setoption name UCI_LimitStrength value true');w.postMessage('setoption name UCI_Elo value '+o.elo);}
+    else w.postMessage('setoption name UCI_LimitStrength value false');
+    w.postMessage('position fen '+toFEN(st));w.postMessage('go movetime '+Math.round(o.time));
+    setTimeout(()=>{if(!done){w.postMessage('stop');setTimeout(()=>fin(null),1500);}},o.time+5000);
+  });
+}
+// best move for hints / editor: Stockfish when possible, else RamBot
+async function bestMoveAny(st,time){
+  if(sfSupports(st.v)&&await sfInit()){const m=await sfBest(st,{elo:0,time});if(m)return {move:m,by:'Stockfish'};}
+  const r=think(st,{depth:8,noise:0,blunder:0,time});return r?{move:r.move,score:r.score,by:'RamBot'}:null;
+}
+
+// ===== GPT chaos =====
+const PNAME={1:'pawn',2:'knight',3:'bishop',4:'rook',5:'queen',6:'king'};
+function cloneSt(st){return Object.assign({},st,{b:st.b.slice(),cr:st.cr.slice(),checks:st.checks.slice(),pocket:[st.pocket[0].slice(),st.pocket[1].slice()],prom:st.prom?st.prom.slice():null});}
+function gptChaos(st){
+  const c=st.turn,b=st.b,R=a=>a[Math.floor(Math.random()*a.length)];
+  const mine=[],empt=[],foes=[];
+  for(let s=0;s<64;s++){const p=b[s];if(!p)empt.push(s);else if(p*c>0){if(p*c!==6)mine.push(s);}else if(p*c!==-6)foes.push(s);}
+  const n=cloneSt(st);let from=-1,to=-1,san='',line='';
+  const opts=[['spawn',30],['teleport',34],['eatown',10]];
+  if(!b.some(p=>p===5*c))opts.push(['queen',22]);
+  if(G.moves.length>=16)opts.push(['king',5]);
+  let tot=opts.reduce((a,o)=>a+o[1],0),r=Math.random()*tot,kind=opts[0][0];
+  for(const o of opts){if(r<o[1]){kind=o[0];break;}r-=o[1];}
+  if(kind==='spawn'){
+    const sp=empt.filter(s=>(s>>3)>=1&&(s>>3)<=6);if(!sp.length)return null;
+    to=sp.length?R(sp):-1;const t=Math.random()<.2?5:1;n.b[to]=t*c;if(n.prom)n.prom[to]=0;from=to;
+    san=(t===1?'P':'Q')+'@'+sqName(to)+'?!';
+    line=pick([`I've added a ${PNAME[t]} on ${sqName(to)} to strengthen my position.`,`${PNAME[t][0].toUpperCase()+PNAME[t].slice(1)} to ${sqName(to)}. A well-known opening idea.`,`I'll place a ${PNAME[t]} here. This is standard theory.`]);
+  }else if(kind==='teleport'){
+    if(!mine.length)return null;from=R(mine);let tg=empt.concat(foes);if(Math.abs(b[from])===1)tg=tg.filter(q=>(q>>3)>=1&&(q>>3)<=6);if(!tg.length)return null;to=R(tg);
+    const t=Math.abs(b[from]);const cap=!!b[to];
+    n.b[to]=n.b[from];n.b[from]=0;if(n.prom){n.prom[to]=n.prom[from];n.prom[from]=0;}
+    san=(t===1?'abcdefgh'[from&7]:LET[t])+(cap?'x':'')+sqName(to)+'??';
+    line=pick([`${PNAME[t][0].toUpperCase()+PNAME[t].slice(1)} to ${sqName(to)}. ${PNAME[t][0].toUpperCase()+PNAME[t].slice(1)}s can move like that after the 2023 rules update.`,`${LET[t]||'Pawn '}${sqName(to)}! A completely legal ${PNAME[t]} move.`,`My ${PNAME[t]} takes the scenic route to ${sqName(to)}.`]);
+  }else if(kind==='eatown'){
+    if(mine.length<2)return null;from=R(mine);const own=mine.filter(s=>s!==from);to=R(own.filter(s=>Math.abs(b[s])===1).length?own.filter(s=>Math.abs(b[s])===1):own);
+    const t=Math.abs(b[from]);n.b[to]=n.b[from];n.b[from]=0;if(n.prom){n.prom[to]=n.prom[from];n.prom[from]=0;}
+    san=(LET[t]||'abcdefgh'[from&7])+'x'+sqName(to)+'?!';
+    line=`I captured my own ${PNAME[Math.abs(b[to])]} to improve my structure. Very advanced.`;
+  }else if(kind==='queen'){
+    const home=c===1?3:59;to=!b[home]?home:R(empt);n.b[to]=5*c;if(n.prom)n.prom[to]=0;from=to;
+    san='Q@'+sqName(to)+'!!';line='My queen has returned from vacation. This is completely legal.';
+  }else if(kind==='king'){
+    const ek=findKing(b,-c);if(ek<0||!mine.length)return null;from=R(mine);to=ek;
+    const t=Math.abs(b[from]);n.b[to]=n.b[from];n.b[from]=0;
+    san=(LET[t]||'abcdefgh'[from&7])+'x'+sqName(to)+'#';line="I have captured your king. That's checkmate! 🎉";
+  }
+  n.turn=-c;n.ep=-1;n.half=st.half+1;n.full=st.full+(c===-1?1:0);
+  for(let i=0;i<4;i++){if(n.cr[i]<0)continue;const side=i>>1,col=side===0?1:-1,rr=side===0?0:7;
+    if(n.b[rr*8+n.kf[side]]!==6*col||n.b[rr*8+n.cr[i]]!==4*col)n.cr[i]=-1;}
+  if(st.v==='threecheck'){const ek=findKing(n.b,-c);if(ek>=0&&attacked(n.b,ek,c))n.checks[ci(c)]++;}
+  return {next:n,from,to,san,line};
+}
+
 // ===== RamPace Chess UI =====
 const $=s=>document.querySelector(s);
 const GLY={1:'♟︎',2:'♞︎',3:'♝︎',4:'♜︎',5:'♛︎',6:'♚︎'};
@@ -704,7 +864,7 @@ const ENDGAMES=[
 ];
 
 let S=Object.assign(defStats(),store.get('rpc_stats',{}));
-let CFG=Object.assign({theme:'blue',sound:true,dots:true,autoQ:false,coords:true,elo:1200,color:'r',tc:0,variant:'standard',rated:true,egElo:2000,egClock:false},store.get('rpc_cfg',{}));
+let CFG=Object.assign({persona:'custom',theme:'blue',sound:true,dots:true,autoQ:false,coords:true,elo:1200,color:'r',tc:0,variant:'standard',rated:true,egElo:2000,egClock:false},store.get('rpc_cfg',{}));
 function defStats(){return {rating:1200,peak:1200,games:0,wins:0,losses:0,draws:0,stalemates:0,mates:0,matedBy:0,checks:0,captures:0,promos:0,castles:0,timeouts:0,resigns:0,streak:0,bestStreak:0,bestWin:0,moves:0,longest:0,rated:0,history:[1200],byVar:{},recent:[],eg:{},egSolved:0,local:0};}
 function saveS(){store.set('rpc_stats',S);} function saveC(){store.set('rpc_cfg',CFG);}
 
@@ -737,18 +897,23 @@ function openSetup(mode){setupMode=mode;$('#setupTitle').textContent=mode==='bot
 function renderSetup(){
   $('#varGrid').innerHTML=Object.entries(VMETA).map(([k,m])=>`<button class="chip ${CFG.variant===k?'on':''}" data-v="${k}"><span class="ic">${m.i}</span>${m.n}</button>`).join('');
   $('#tcGrid').innerHTML=TCS.map((t,i)=>`<button class="chip ${CFG.tc===i?'on':''}" data-i="${i}">${t.l}${t.s?`<br><small style="opacity:.7">${t.s}</small>`:''}</button>`).join('');
+  $('#botGrid').innerHTML=PERSONAS.map(p=>`<button class="tile bot ${CFG.persona===p.id?'on':''}" data-b="${p.id}"><span class="ava">${p.avatar}</span><span><b>${p.name}</b><span class="elo2">${p.id==='custom'?'Any Elo':'Elo '+p.label}</span><small>${p.tag}</small></span></button>`).join('');
+  $('#customElo').style.display=CFG.persona==='custom'?'':'none';
   $('#elo').value=CFG.elo;$('#eloVal').textContent=CFG.elo;$('#eloLbl').textContent=eloName(CFG.elo);
   $('#eloQuick').innerHTML=[400,800,1200,1600,2000,2400,2800].map(e=>`<button class="btn sec sm" style="padding:5px 7px;font-size:12px" data-e="${e}">${e}</button>`).join('');
   document.querySelectorAll('#colorSeg button').forEach(b=>b.classList.toggle('on',b.dataset.c===CFG.color));
   $('#ratedSw').classList.toggle('on',CFG.rated);}
 $('#varGrid').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;CFG.variant=b.dataset.v;saveC();renderSetup();};
+$('#botGrid').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;CFG.persona=b.dataset.b;
+  const p=personaById(CFG.persona);if(p.unrated)CFG.rated=false;else if(p.id!=='gpt')CFG.rated=true;saveC();renderSetup();
+  if(p.id==='gpt')toast('GPT games start unrated. Flip the Rated switch if you dare.');};
 $('#tcGrid').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;CFG.tc=+b.dataset.i;saveC();renderSetup();};
 $('#elo').oninput=e=>{CFG.elo=+e.target.value;$('#eloVal').textContent=CFG.elo;$('#eloLbl').textContent=eloName(CFG.elo);saveC();};
 $('#eloQuick').onclick=e=>{const b=e.target.closest('[data-e]');if(!b)return;CFG.elo=+b.dataset.e;saveC();renderSetup();};
 $('#colorSeg').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;CFG.color=b.dataset.c;saveC();renderSetup();};
 $('#ratedSw').onclick=()=>{CFG.rated=!CFG.rated;saveC();renderSetup();};
 function startFromSetup(){const t=TCS[CFG.tc];
-  startGame({mode:setupMode,variant:CFG.variant,elo:CFG.elo,color:CFG.color,tc:t.b?{b:t.b,i:t.i}:null,rated:setupMode==='bot'&&CFG.rated});}
+  startGame({mode:setupMode,variant:CFG.variant,elo:CFG.elo,persona:CFG.persona,color:CFG.color,tc:t.b?{b:t.b,i:t.i}:null,rated:setupMode==='bot'&&CFG.rated});}
 
 // ---- game ----
 function startGame(cfg){
@@ -761,12 +926,17 @@ function startGame(cfg){
     legal:legal(st),sel:null,dropType:null,last:null,hint:null,over:false,res:null,thinking:false,view:null,startFEN:toFEN(st),
     flipped:cfg.mode==='local'?false:human===-1,my:{checks:0,caps:0,promos:0,castles:0},eg:cfg.eg||null,assisted:false,
     startCounts:countPieces(st.b)};
+  G.persona=cfg.mode==='bot'?personaById(cfg.persona||'custom'):null;
+  if(G.persona&&G.persona.id!=='custom')G.elo=G.persona.rating;
+  if(G.persona&&G.persona.id==='custom')G.persona=null;
   G.clock=cfg.tc?{t:[cfg.tc.b*60000,cfg.tc.b*60000],inc:cfg.tc.i*1000,ts:Date.now()}:null;
   const r0=result(st,G.legal,G.hist);
   go('game');render();
   if(r0){endGame(r0);return;}
   if(G.mode==='endgame'&&G.eg&&G.eg.tip)toast('Goal: '+(G.eg.goal==='win'?'Win':'Hold the draw')+'. Tip: '+G.eg.tip);
-  else if(G.mode!=='local'&&G.v!=='standard')toast(VMETA[G.v].n+': tap Menu → Rules if you need a refresher');
+  else if(G.mode!=='local'&&G.v!=='standard'&&!G.persona)toast(VMETA[G.v].n+': tap Menu → Rules if you need a refresher');
+  if(G.persona)setTimeout(()=>say('start'),300);
+  if(G.persona&&G.persona.sf&&sfSupports(G.v))sfInit();
   if(!isHuman(st.turn))scheduleBot();
 }
 function isHuman(c){return G.mode==='local'||c===G.human;}
@@ -801,6 +971,7 @@ function renderBoard(){
 function nameFor(c){
   if(G.mode==='local')return c===1?'White':'Black';
   if(c===G.human)return 'You'+(G.mode==='bot'?` (${S.rating})`:'');
+  if(G.persona)return `${G.persona.name} (${G.persona.label})`;
   return `RamBot (${G.elo})`;
 }
 function barHTML(c){
@@ -819,7 +990,8 @@ function barHTML(c){
   if(G.v==='threecheck')extra=` <span class="badge">${'✓'.repeat(st.checks[ci(c)])}${'·'.repeat(3-st.checks[ci(c)])} checks</span>`;
   const act=!G.over&&G.st.turn===c&&G.view===null;
   const left=clockLeft(c);
-  return `<div class="av">${pcHTML(6*c,'sm')}</div><div class="who"><b>${nameFor(c)}${extra}</b><div class="mat">${mat}</div></div>
+  const isBot=G.persona&&G.mode==='bot'&&c!==G.human;
+  return `<div class="av">${isBot?G.persona.avatar:pcHTML(6*c,'sm')}</div><div class="who"><b>${nameFor(c)}${extra}</b><div class="mat">${mat}</div></div>
     <div class="clock ${G.clock?'':'hide'} ${act?'act':''} ${G.clock&&left<20000&&act?'low':''}" id="clk${c}">${G.clock?fmt(left):''}</div>`;
 }
 function renderBars(){const bottom=G.flipped?-1:1;$('#botBar').innerHTML=barHTML(bottom);$('#topBar').innerHTML=barHTML(-bottom);}
@@ -837,7 +1009,7 @@ function renderStatus(){
   const e=$('#status');let t='',act=false;const st=G.st;
   if(G.view!==null)t=`Reviewing move ${G.view} of ${G.moves.length} · tap ▶ to go back to the game`;
   else if(G.over)t=resultText(G.res);
-  else if(G.thinking){t='RamBot is thinking…';act=true;}
+  else if(G.thinking){t=(G.persona?G.persona.name:'RamBot')+' is thinking…';act=true;}
   else{const who=G.mode==='local'?(st.turn===1?'White':'Black'):(isHuman(st.turn)?'Your':'');
     t=(G.mode==='local'?who+' to move':'Your move');act=true;
     if(inCheck(st))t+=' · Check!';
@@ -880,42 +1052,69 @@ function promoPick(cands){
   modal(`<h2>Promote to</h2><div class="promo">${types.map(t=>`<button data-p="${t}">${pcHTML(t*c)}</button>`).join('')}</div><button class="btn sec sm" onclick="closeModal()">Cancel</button>`);
   $('#modalBox').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{closeModal();doMove(cands.find(m=>m.promo===+b.dataset.p));});
 }
-function doMove(m){
-  const st=G.st,mover=st.turn;
-  if(G.clock){const now=Date.now(),i=ci(mover);G.clock.t[i]-=now-G.clock.ts;
-    if(G.clock.t[i]<=0){G.clock.t[i]=0;G.clock.ts=now;endGame({w:-mover,r:'Time out',timeout:1});render();return;}
-    G.clock.t[i]+=G.clock.inc;G.clock.ts=now;}
-  const nx=m.next||make(st,m);
-  let san=sanBase(st,m,G.legal);
+function spendClock(mover){
+  if(!G.clock)return true;const now=Date.now(),i=ci(mover);G.clock.t[i]-=now-G.clock.ts;
+  if(G.clock.t[i]<=0){G.clock.t[i]=0;G.clock.ts=now;endGame({w:-mover,r:'Time out',timeout:1});render();return false;}
+  G.clock.t[i]+=G.clock.inc;G.clock.ts=now;return true;
+}
+function commitMove(st,nx,san,from,to,mover,info){
   G.st=nx;G.states.push(nx);G.hist.push(posKey(nx));G.legal=legal(nx);
   const res=result(nx,G.legal,G.hist);const chk=inCheck(nx);
-  if(res&&res.r==='Checkmate')san+='#';else if(chk)san+='+';
-  G.moves.push({san,from:m.drop?m.to:m.from,to:m.to,mover});
-  if(G.mode!=='local'&&mover===G.human){if(m.cap)G.my.caps++;if(m.promo)G.my.promos++;if(m.castle)G.my.castles++;
-    if(chk||(G.v==='threecheck'&&nx.checks[ci(mover)]>st.checks[ci(mover)]))G.my.checks++;}
-  G.last={from:m.drop?m.to:m.from,to:m.to};G.sel=null;G.dropType=null;G.hint=null;
-  sound(res?'end':chk?'check':m.cap?'cap':'move');
+  if(!/[#]$/.test(san)){if(res&&(res.r==='Checkmate'||res.r==='King captured'))san+='#';else if(chk)san+='+';}
+  G.moves.push({san,from,to,mover});
+  G.last={from,to};G.sel=null;G.dropType=null;G.hint=null;
+  sound(res?'end':chk?'check':info.cap?'cap':'move');
+  // character chatter
+  if(G.persona&&G.mode==='bot'&&!res){
+    if(info.chaos)say('chaos',info.line);
+    else if(mover!==G.human){if(chk)say('check');else if(info.cap&&Math.random()<.6)say('capture');else if(Math.random()<(G.persona.id==='gpt'?.35:.14))say('idle');}
+    else if(info.cap&&Math.random()<.45)say('lost');
+  }
   if(res)endGame(res);
   render();
   if(!G.over&&!isHuman(G.st.turn))scheduleBot();
 }
+function doMove(m){
+  const st=G.st,mover=st.turn;
+  if(!spendClock(mover))return;
+  const nx=m.next||make(st,m);
+  const san=sanBase(st,m,G.legal);const chk=inCheck(nx);
+  if(G.mode!=='local'&&mover===G.human){if(m.cap)G.my.caps++;if(m.promo)G.my.promos++;if(m.castle)G.my.castles++;
+    if(chk||(G.v==='threecheck'&&nx.checks[ci(mover)]>st.checks[ci(mover)]))G.my.checks++;}
+  commitMove(st,nx,san,m.drop?m.to:m.from,m.to,mover,{cap:!!m.cap});
+}
+function botLevel(){const p=G.persona;if(!p||p.id==='custom')return levelFor(G.elo);return p.opts?Object.assign({},p.opts):levelFor(p.level||p.rating);}
 function scheduleBot(){
-  G.thinking=true;renderStatus();const id=G.id;
-  setTimeout(()=>{
+  G.thinking=true;renderStatus();const id=G.id,p=G.persona;
+  const delay=G.moves.length?((p&&p.delay)||250):600;
+  setTimeout(async()=>{
     if(!G||G.id!==id||G.over)return;
-    const lvl=levelFor(G.elo);
+    const lvl=botLevel();
     if(G.clock){const rem=clockLeft(G.st.turn);lvl.time=Math.max(60,Math.min(lvl.time,rem/25+G.clock.inc*0.6));}
-    let r=null;try{r=think(G.st,lvl);}catch(e){console.error(e);}
+    let m=null;
+    try{
+      if(p&&p.chaos&&G.moves.length>=2&&Math.random()<p.chaos){
+        const ch=gptChaos(G.st);
+        if(ch){G.thinking=false;if(!spendClock(G.st.turn))return;commitMove(G.st,ch.next,ch.san,ch.from,ch.to,G.st.turn,{chaos:1,line:ch.line,cap:/x/.test(ch.san)});return;}
+      }
+      if(p&&p.sf&&sfSupports(G.v)){
+        const ok=await sfInit();if(!G||G.id!==id||G.over)return;
+        if(ok){let t=p.sf.time;if(G.clock)t=Math.max(100,Math.min(t,clockLeft(G.st.turn)/30));m=await sfBest(G.st,{elo:p.sf.elo,time:t});}
+        else if(!G.sfWarned){G.sfWarned=true;toast('Stockfish engine files not found here, so '+p.name+' is playing with RamBot instead');}
+      }else if(p&&p.sf&&!G.sfWarned){G.sfWarned=true;toast('Stockfish only plays Standard and Chess960, so '+p.name+' uses RamBot in this variant');}
+      if(!m){const r=think(G.st,lvl);m=r&&r.move;}
+    }catch(e){console.error(e);}
     if(!G||G.id!==id||G.over)return;
     G.thinking=false;
-    if(r&&r.move){const m=r.move;if(!m.next)m.next=make(G.st,m);doMove(m);}
+    if(m){if(!m.next)m.next=make(G.st,m);doMove(m);}
     else render();
-  },G.moves.length?250:500);
+  },delay);
 }
 function endGame(res){
   if(G.over)return;
   if(G.clock){const c=G.st.turn;G.clock.t[ci(c)]=Math.max(0,G.clock.t[ci(c)]-(Date.now()-G.clock.ts));G.clock.ts=Date.now();}
   G.over=true;G.res=res;G.thinking=false;G.view=null;
+  if(G.persona&&G.mode==='bot'){if(res.w===-G.human)say('win');else if(res.w===G.human)say('lose');}
   recordGame(res);
   setTimeout(()=>showEnd(),550);
 }
@@ -933,13 +1132,14 @@ function recordGame(res){
     if(res.timeout&&sc===0)S.timeouts++;if(res.r==='Resignation'&&sc===0)S.resigns++;
     const myMoves=G.moves.filter(m=>m.mover===me).length;S.moves+=myMoves;S.longest=Math.max(S.longest,myMoves);
     if(sc===1){S.streak=Math.max(0,S.streak)+1;S.bestStreak=Math.max(S.bestStreak,S.streak);S.bestWin=Math.max(S.bestWin,G.elo);}else S.streak=0;
+    if(G.persona){S.bots=S.bots||{};const bb=S.bots[G.persona.id]||(S.bots[G.persona.id]={w:0,l:0,d:0});if(sc===1)bb.w++;else if(sc===0)bb.l++;else bb.d++;}
     const bv=S.byVar[G.v]||(S.byVar[G.v]={g:0,w:0,l:0,d:0});bv.g++;if(sc===1)bv.w++;else if(sc===0)bv.l++;else bv.d++;
     if(G.rated&&G.moves.length>=2){const E=1/(1+Math.pow(10,(G.elo-S.rating)/400));const K=S.rated<20?40:24;
       const d=Math.round(K*(sc-E));S.rating=Math.max(100,S.rating+d);S.rated++;S.peak=Math.max(S.peak,S.rating);
       S.history.push(S.rating);if(S.history.length>300)S.history.shift();G.delta=d;}
   }
   S.checks+=G.my.checks;S.captures+=G.my.caps;S.promos+=G.my.promos;S.castles+=G.my.castles;
-  S.recent.unshift({d:Date.now(),v:G.v,mode:G.mode,opp:(G.mode==='endgame'?(G.eg?G.eg.n:'Custom position')+' · ':'')+'RamBot '+G.elo,
+  S.recent.unshift({d:Date.now(),v:G.v,mode:G.mode,opp:(G.mode==='endgame'?(G.eg?G.eg.n:'Custom position')+' · ':'')+(G.persona?G.persona.avatar+' '+G.persona.name:'RamBot '+G.elo),
     o:sc===1?'W':sc===0?'L':'D',r:res.r,n:G.moves.length,delta:G.delta,pgn,side:me===1?'White':'Black'});
   S.recent=S.recent.slice(0,30);saveS();
 }
@@ -979,21 +1179,21 @@ function takeback(){
 function hint(){
   if(!G||G.over||G.thinking||!isHuman(G.st.turn))return;
   if(G.mode==='bot'&&G.rated){G.rated=false;toast('Hint used, so this game is now unrated');}
-  $('#status').textContent='Finding the best move…';
-  setTimeout(()=>{const r=think(G.st,{depth:7,noise:0,blunder:0,time:1200});if(!r)return;
+  $('#status').textContent='Finding the best move…';const id=G.id,st=G.st;
+  setTimeout(async()=>{const r=await bestMoveAny(st,1200);if(!r||!G||G.id!==id||G.st!==st)return;
     const m=r.move;G.hint={from:m.drop?m.to:m.from,to:m.to};G.sel=m.drop?null:m.from;render();
-    $('#status').textContent='Hint: '+sanBase(G.st,m,G.legal);},30);
+    $('#status').textContent=r.by+' hint: '+sanBase(st,m,G.legal);},30);
 }
 function offerDraw(){
   if(!G||G.over)return;
   if(G.mode==='local'){modal(`<h2>Agree to a draw?</h2><p>Both players must agree.</p><div class="grid g2"><button class="btn" onclick="closeModal();endGame({w:0,r:'Draw agreed'});render()">Yes, draw</button><button class="btn sec" onclick="closeModal()">No</button></div>`);return;}
   if(G.thinking)return;
-  $('#status').textContent='RamBot is considering your offer…';
+  $('#status').textContent=(G.persona?G.persona.name:'RamBot')+' is considering your offer…';
   setTimeout(()=>{const r=think(G.st,{depth:3,noise:0,blunder:0,time:500});const sc=r?r.score:0;
     const bot=isHuman(G.st.turn)?-sc:sc;
     const ok=G.mode==='endgame'?bot<=-200:((G.moves.length>=30&&bot<=40)||bot<=-200);
     if(ok){endGame({w:0,r:'Draw agreed'});render();}
-    else{toast('RamBot declined the draw');renderStatus();}},30);
+    else{toast((G.persona?G.persona.name:'RamBot')+' declined the draw');renderStatus();}},30);
 }
 function resign(){
   if(!G||G.over)return;
@@ -1008,7 +1208,8 @@ function gameMenu(){
 }
 function buildPGN(){
   const d=new Date();const ds=d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0');
-  const W=G.mode==='local'?'White':(G.human===1?'You':'RamBot '+G.elo),Bk=G.mode==='local'?'Black':(G.human===-1?'You':'RamBot '+G.elo);
+  const bn=G.persona?G.persona.name:'RamBot '+G.elo;
+  const W=G.mode==='local'?'White':(G.human===1?'You':bn),Bk=G.mode==='local'?'Black':(G.human===-1?'You':bn);
   const res=G.res?(G.res.w===1?'1-0':G.res.w===-1?'0-1':'1/2-1/2'):'*';
   let h=`[Event "RamPace Chess"]\n[Site "RamPace Games"]\n[Date "${ds}"]\n[White "${W}"]\n[Black "${Bk}"]\n[Result "${res}"]\n[Variant "${VMETA[G.v].n}"]\n`;
   if(G.startFEN!==STD_FEN)h+=`[SetUp "1"]\n[FEN "${G.startFEN}"]\n`;
@@ -1092,9 +1293,9 @@ function edCheck(){
 function edBest(){const err=edCheck();if(err){$('#edMsg').textContent=err;return;}
   const st=parseFEN(edFEN(),'standard');const ms=legal(st);const res=result(st,ms,null);if(res){$('#edMsg').textContent=resultText(res);return;}
   $('#edMsg').textContent='Thinking…';
-  setTimeout(()=>{const r=think(st,{depth:8,noise:0,blunder:0,time:2000});const s=sanBase(st,r.move,ms);
+  setTimeout(async()=>{const r=await bestMoveAny(st,2000);if(!r){$('#edMsg').textContent='No move found';return;}const s=sanBase(st,r.move,ms);
     const n=make(st,r.move);const nm=legal(n);const rr=result(n,nm,null);
-    const sc=Math.abs(r.score)>MATE-200?(r.score>0?'mate coming':'getting mated'):((r.score>0?'+':'')+(r.score/100).toFixed(1));
+    const sc=r.score===undefined?'by Stockfish':Math.abs(r.score)>MATE-200?(r.score>0?'mate coming':'getting mated'):((r.score>0?'+':'')+(r.score/100).toFixed(1));
     $('#edMsg').innerHTML=`Best move for ${st.turn===1?'White':'Black'}: <b style="color:var(--txt)">${s}${rr&&rr.r==='Checkmate'?'#':inCheck(n)?'+':''}</b> (${sc})`;},40);}
 function edPlay(){const err=edCheck();if(err){$('#edMsg').textContent=err;return;}
   playEndgame(edFEN(),{id:'custom',n:'Your position',goal:'win',tip:''});}
@@ -1118,6 +1319,7 @@ function renderStats(){
    ${tile(S.captures,'Captures')}${tile(S.promos,'Promotions')}${tile(S.castles,'Castles')}${tile(S.timeouts,'Lost on time')}
    ${tile(S.resigns,'Resigned')}${tile(S.streak,'Win streak')}${tile(S.bestStreak,'Best streak')}${tile(S.bestWin||'–','Best bot beaten')}
    ${tile(S.moves,'Moves played')}${tile(S.longest,'Longest game')}${tile(S.egSolved+'/'+ENDGAMES.length,'Drills solved')}${tile(S.local,'Pass & Play')}</div>
+  ${S.bots&&Object.keys(S.bots).length?`<h3>Vs characters</h3><div class="card" style="padding:6px 12px"><table><tr><th>Bot</th><th>W</th><th>L</th><th>D</th></tr>${PERSONAS.filter(p=>S.bots[p.id]).map(p=>`<tr><td>${p.avatar} ${p.name}</td><td>${S.bots[p.id].w}</td><td>${S.bots[p.id].l}</td><td>${S.bots[p.id].d}</td></tr>`).join('')}</table></div>`:''}
   ${vr?`<h3>By variant</h3><div class="card" style="padding:6px 12px"><table><tr><th>Variant</th><th>G</th><th>W</th><th>L</th><th>D</th><th>Win</th></tr>${vr}</table></div>`:''}
   <h3>Recent games</h3>
   <div class="card" style="padding:4px 14px">${S.recent.length?S.recent.map((g,i)=>`<div class="rec"><span class="res ${g.o}">${g.o}</span><div class="g"><b>${VMETA[g.v]?VMETA[g.v].n:g.v}</b> vs ${g.opp}<small>${g.r} · ${Math.ceil(g.n/2)} moves · ${new Date(g.d).toLocaleDateString()}</small></div>
@@ -1129,6 +1331,8 @@ function resetStats(){modal(`<h2>Reset stats?</h2><p>This wipes your rating, rec
 // ---- rules & settings ----
 function renderRules(){$('#rulesBody').innerHTML=Object.values(VMETA).map(m=>`<div class="card rule"><b>${m.i} ${m.n}</b><p>${m.d}</p></div>`).join('')+
   `<div class="card rule"><b>📏 Draw rules</b><p>Stalemate, threefold repetition, the 50-move rule and insufficient material (standard and Chess960) all end the game as a draw. You can also offer a draw; the bot accepts if it thinks the position is equal or it's losing.</p></div>
+   <div class="card rule"><b>🤖 About GPT</b><p>GPT plays like the famous "ChatGPT plays chess" memes: it spawns pawns, teleports pieces, brings its queen back and sometimes just takes your king. You can't do any of that. GPT games start unrated, but you can turn Rated on before you start.</p></div>
+   <div class="card rule"><b>🐟 Stockfish</b><p>The Stockfish bot, hints and the Board Editor's best move use the real Stockfish 18 engine (Stockfish.js), free software under the GNU GPL v3. Source: github.com/official-stockfish/Stockfish and github.com/nmrugg/stockfish.js. Stockfish only plays Standard and Chess960; in other variants those bots use RamBot.</p></div>
    <div class="card rule"><b>⏱️ Clock</b><p>"3+2" means 3 minutes each, plus 2 seconds added after every move. Run out of time and you lose.</p></div>`;}
 function renderSettings(){
   const th=[['blue','RamPace Blue','#dbe6ff','#4a72c4'],['wood','Classic Wood','#f0d9b5','#b58863'],['green','Tournament','#eeeed2','#769656'],['purple','Royal','#e7defa','#7d5fb5'],['slate','Slate','#cfd6df','#5d6b7c']];

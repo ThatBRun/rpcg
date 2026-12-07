@@ -132,14 +132,22 @@ function assign(s=save()){
   s.v2743.version=VERSION;s.v2743.assignedAt=s.v2743.assignedAt||new Date().toISOString();return changed;
 }
 function confId(t){return conferenceForTeam(t)}
+// v3.4.5 performance: team/conference lookups come from one prebuilt map, and records are cached until a game finishes
+let confMapCache={teams:null,len:-1,sig:'',map:null};
+function confMap(s){const teams=s?.teams||[];const sig=teams.length+'|'+(teams[0]?.conference||'')+'|'+(teams[teams.length-1]?.conference||'');if(confMapCache.teams===teams&&confMapCache.sig===sig)return confMapCache.map;
+  const m=new Map();for(const t of teams)m.set(String(t.id),confId(t));confMapCache={teams,sig,map:m};return m}
 function isConferenceGame(g,s=save()){
   if(!g||!s||g.status!=='final'||/Tournament/i.test(String(g.type||'')))return false;
-  const a=(s.teams||[]).find(t=>eq(t.id,g.team1Id)),b=(s.teams||[]).find(t=>eq(t.id,g.team2Id));if(!a||!b)return false;return confId(a)!=='Independent'&&confId(a)===confId(b);
+  const m=confMap(s),a=m.get(String(g.team1Id)),b=m.get(String(g.team2Id));if(!a||!b)return false;return a!=='Independent'&&a===b;
 }
+let recCache={key:'',map:null};
 function records(s=save()){
+  const games=s?.seasonEngine?.games||[];let fin=0;for(const g of games)if(g.status==='final')fin++;
+  const key=(s?.id||'')+'|'+games.length+'|'+fin+'|'+(s?.teams||[]).length+'|'+confMap(s).size;if(recCache.key===key&&recCache.map)return recCache.map;
+  confMapCache.sig='';
   const map=new Map((s?.teams||[]).filter(t=>!t.outOfState&&!t.nationalOnly).map(t=>[String(t.id),{w:0,l:0,pf:0,pa:0}]));
-  for(const g of s?.seasonEngine?.games||[]){if(!isConferenceGame(g,s))continue;const a=map.get(String(g.team1Id)),b=map.get(String(g.team2Id));if(!a||!b)continue;a.pf+=Number(g.score1)||0;a.pa+=Number(g.score2)||0;b.pf+=Number(g.score2)||0;b.pa+=Number(g.score1)||0;if(Number(g.score1)>Number(g.score2)){a.w++;b.l++}else{b.w++;a.l++}}
-  return map;
+  for(const g of games){if(!isConferenceGame(g,s))continue;const a=map.get(String(g.team1Id)),b=map.get(String(g.team2Id));if(!a||!b)continue;a.pf+=Number(g.score1)||0;a.pa+=Number(g.score2)||0;b.pf+=Number(g.score2)||0;b.pa+=Number(g.score1)||0;if(Number(g.score1)>Number(g.score2)){a.w++;b.l++}else{b.w++;a.l++}}
+  recCache={key,map};return map;
 }
 function markUserSchedule(s=save()){
   if(!s)return;const me=(s.teams||[]).find(t=>eq(t.id,s.schoolId));if(!me)return;
@@ -151,6 +159,9 @@ function ensureUI(){
   if(!$('v2743ConferenceStyle')){const st=document.createElement('style');st.id='v2743ConferenceStyle';st.textContent='.v2743-directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.5rem}.v2743-conf-chip{padding:.65rem .75rem;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:rgba(255,255,255,.035);font-size:.86rem}.v2743-user-row{background:rgba(255,255,255,.06)}';document.head.appendChild(st)}
 }
 function standingsFor(c,s=save()){
+  const rec=records(s),cm=confMap(s);return (s?.teams||[]).filter(t=>!t.outOfState&&!t.nationalOnly&&cm.get(String(t.id))===c).map(t=>({t,r:rec.get(String(t.id))||{w:0,l:0,pf:0,pa:0}})).sort((a,b)=>b.r.w-a.r.w||a.r.l-b.r.l||(b.t.wins||0)-(a.t.wins||0)||(b.t.rating||0)-(a.t.rating||0));
+}
+function standingsForOld(c,s=save()){
   const rec=records(s);return (s?.teams||[]).filter(t=>!t.outOfState&&!t.nationalOnly&&confId(t)===c).map(t=>({t,r:rec.get(String(t.id))||{w:0,l:0,pf:0,pa:0}})).sort((a,b)=>b.r.w-a.r.w||a.r.l-b.r.l||(b.t.wins||0)-(a.t.wins||0)||(b.t.rating||0)-(a.t.rating||0));
 }
 function render(){
@@ -162,6 +173,6 @@ function render(){
 }
 function renderTable(c){const s=save(),rows=standingsFor(c,s),box=$('v2743ConferenceStandings');if(!box)return;box.innerHTML=rows.length?`<table><thead><tr><th>#</th><th>School</th><th>Conf</th><th>Overall</th><th>PF</th><th>PA</th></tr></thead><tbody>${rows.map((x,i)=>`<tr class="${eq(x.t.id,s.schoolId)?'v2743-user-row':''}"><td>${i+1}</td><td><b>${esc(x.t.name)}</b></td><td>${x.r.w}-${x.r.l}</td><td>${Number(x.t.wins)||0}-${Number(x.t.losses)||0}</td><td>${x.r.pf}</td><td>${x.r.pa}</td></tr>`).join('')}</tbody></table>`:`<p class="muted">No currently loaded Missouri schools are assigned to ${esc(c)}.</p>`}
 function activate(){document.querySelectorAll('.nav[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page==='conferences'));document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$('conferencesPage')?.classList.add('active');if($('pageTitle'))$('pageTitle').textContent='Conferences';$('game')?.classList.remove('menu-open');render()}
-function install(){if(window.__BM27_V2743__)return;window.__BM27_V2743__=true;ensureUI();if(save()){if(assign())persistSafe();markUserSchedule(save())}if(typeof renderAll==='function'){const base=renderAll;renderAll=function(){if(save()){assign(save());markUserSchedule(save())}const r=base.apply(this,arguments);render();return r}}if(typeof openSave==='function'){const base=openSave;openSave=function(){const r=base.apply(this,arguments);if(save()){assign(save());markUserSchedule(save());persistSafe()}render();return r}}document.addEventListener('click',e=>{if(e.target.closest?.('#v2743ConferenceNav')){e.preventDefault();activate()}},true);render();try{const x=document.querySelector('.v2713-menu-version span');if(x)x.textContent='v2.7.43'}catch{}}
+function install(){if(window.__BM27_V2743__)return;window.__BM27_V2743__=true;ensureUI();if(save()){if(assign())persistSafe();markUserSchedule(save())}if(typeof renderAll==='function'){const base=renderAll;renderAll=function(){if(save()){assign(save());markUserSchedule(save())}const r=base.apply(this,arguments);if($('conferencesPage')?.classList.contains('active'))render();return r}}if(typeof openSave==='function'){const base=openSave;openSave=function(){const r=base.apply(this,arguments);if(save()){assign(save());markUserSchedule(save());persistSafe()}render();return r}}document.addEventListener('click',e=>{if(e.target.closest?.('#v2743ConferenceNav')){e.preventDefault();activate()}},true);render();try{const x=document.querySelector('.v2713-menu-version span');if(x)x.textContent='v2.7.43'}catch{}}
 window.BM27V2743={version:VERSION,primaryConferences:PRIMARY,divisions:DIVISIONS,conferenceFamilies:PARENT,conferenceForTeam:confId,assign,records,standingsFor,render};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
 })();

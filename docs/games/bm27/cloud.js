@@ -95,6 +95,7 @@
   let saveTimer = null;
   let saveInFlight = null;
   let pendingSave = null;
+  let pendingRaw = null; // v3.4.5: packed lazily when the upload actually happens
   let lastSavedAt = null;
   let retryTimer = null;
   let isAdmin = false;
@@ -583,7 +584,8 @@
   function schedulePendingCloudSave(delay = 150) {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
-      if (!pendingSave) return;
+      if (pendingRaw) { try { pendingSave = compactSaveForCloud(pendingRaw); } catch (e) { console.warn('BM27 cloud pack', e); } pendingRaw = null; }
+      if (!pendingSave || pendingSave.lazy) return;
       if (saveInFlight) { schedulePendingCloudSave(250); return; }
       const snapshot = pendingSave;
       pendingSave = null;
@@ -608,9 +610,9 @@
       return;
     }
     // Latest snapshot wins. This prevents a pile-up of redundant cloud writes during rendering.
-    pendingSave = compactSaveForCloud(save);
+    pendingRaw = save; pendingSave = pendingSave || { lazy: true, id: save.id };
     updateSaveIndicator('saving', 'Saving…');
-    schedulePendingCloudSave(150);
+    schedulePendingCloudSave(2500);
   }
 
   async function forceSave(save) {
@@ -620,7 +622,8 @@
       updateSaveIndicator('local', '✓ Saved');
       return { localOnly: true };
     }
-    if (!pendingSave || String(pendingSave.id) !== String(save.id) || pendingSave.updatedAt !== save.updatedAt) {
+    pendingRaw = null;
+    if (!pendingSave || pendingSave.lazy || String(pendingSave.id) !== String(save.id) || pendingSave.updatedAt !== save.updatedAt) {
       pendingSave = compactSaveForCloud(save);
     }
     updateSaveIndicator('saving', 'Saving…');
