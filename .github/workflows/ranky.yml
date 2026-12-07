@@ -2,11 +2,12 @@ name: Ranky hourly update
 
 on:
   schedule:
-    - cron: '17 * * * *'   # every hour at :17
-  workflow_dispatch:         # lets you press "Run workflow" by hand
+    - cron: '17 * * * *'   # backup: GitHub runs these late or skips them when busy
+  workflow_dispatch:         # each run also starts the next one about an hour later
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: ranky-update
@@ -15,8 +16,11 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 80
     steps:
+      - name: Note start time
+        run: echo "RANKY_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -24,6 +28,7 @@ jobs:
           node-version: '22'
 
       - name: Read MSHSAA schedules
+        timeout-minutes: 30
         run: node docs/games/ranky/scraper/update.mjs
 
       - uses: actions/setup-python@v5
@@ -32,6 +37,10 @@ jobs:
 
       - name: School logos (transparent backgrounds)
         continue-on-error: true
+        timeout-minutes: 12
+        env:
+          RANKY_LOGO_LIMIT: '400'
+          RANKY_LOGO_MINUTES: '8'
         run: |
           pip install --quiet pillow
           python docs/games/ranky/scraper/logos.py
@@ -48,4 +57,21 @@ jobs:
             git commit -m "Ranky: scores update $(date -u +'%Y-%m-%d %H:%M UTC')"
             git pull --rebase
             git push
+          fi
+
+      - name: Start the next run in about an hour
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          elapsed=$(( $(date +%s) - RANKY_START ))
+          wait=$(( 3300 - elapsed ))
+          if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+          others=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ranky.yml --limit 20 --json status,databaseId \
+            --jq "[.[] | select(.status != \"completed\" and .databaseId != ${GITHUB_RUN_ID})] | length")
+          if [ "$others" = "0" ]; then
+            gh workflow run ranky.yml --repo "$GITHUB_REPOSITORY" --ref main
+            echo "Next run queued."
+          else
+            echo "Another run is already waiting; not starting a second chain."
           fi
