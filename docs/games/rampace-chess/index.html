@@ -848,7 +848,7 @@ const VMETA={
  horde:{n:'Horde',i:'🐜',d:'White has 36 pawns and no king; Black has a normal army. Black wins by capturing every White piece; White wins by checkmating Black. White pawns on the 1st rank may also move two squares.'},
  racing:{n:'Racing Kings',i:'🏁',d:'No pawns, and nobody may ever give check. Be the first to get your king to the 8th rank. If White gets there first, Black gets one more move to tie it up (draw).'}
 };
-const TCS=[{l:'No clock',b:0,i:0},{l:'1+0',s:'Bullet',b:1,i:0},{l:'3+2',s:'Blitz',b:3,i:2},{l:'5+0',s:'Blitz',b:5,i:0},{l:'10+0',s:'Rapid',b:10,i:0},{l:'15+10',s:'Rapid',b:15,i:10},{l:'30+0',s:'Classical',b:30,i:0}];
+const TCS=[{l:'No clock',b:0,i:0},{l:'1+0',s:'Bullet',b:1,i:0},{l:'3+2',s:'Blitz',b:3,i:2},{l:'5+0',s:'Blitz',b:5,i:0},{l:'10+0',s:'Rapid',b:10,i:0},{l:'15+10',s:'Rapid',b:15,i:10},{l:'30+0',s:'Classical',b:30,i:0},{l:'⚡ 10 sec',s:'Speed',b:10/60,i:1,speed:1}];
 const ENDGAMES=[
  {id:'kq',n:'Queen Mate',i:'♕',fen:'8/8/8/4k3/8/8/8/3QK3 w - - 0 1',goal:'win',d:1,tip:'Use your queen to box the king in (a knight\'s move away), then bring your king up to help.'},
  {id:'kr',n:'Rook Mate',i:'♖',fen:'8/8/8/4k3/8/8/8/R3K3 w - - 0 1',goal:'win',d:2,tip:'Cut the king off with your rook, then use your king to take the opposition and push it to the edge.'},
@@ -929,7 +929,7 @@ function startGame(cfg){
   G.persona=cfg.mode==='bot'?personaById(cfg.persona||'custom'):null;
   if(G.persona&&G.persona.id!=='custom')G.elo=G.persona.rating;
   if(G.persona&&G.persona.id==='custom')G.persona=null;
-  G.clock=cfg.tc?{t:[cfg.tc.b*60000,cfg.tc.b*60000],inc:cfg.tc.i*1000,ts:Date.now()}:null;
+  G.clock=cfg.tc?{t:[cfg.tc.b*60000,cfg.tc.b*60000],inc:cfg.tc.i*1000,ts:Date.now(),speed:cfg.tc.b<1}:null;
   const r0=result(st,G.legal,G.hist);
   go('game');render();
   if(r0){endGame(r0);return;}
@@ -942,7 +942,8 @@ function startGame(cfg){
 function isHuman(c){return G.mode==='local'||c===G.human;}
 function countPieces(b){const c={};for(let i=0;i<64;i++)if(b[i])c[b[i]]=(c[b[i]]||0)+1;return c;}
 function viewState(){return G.view===null?G.st:G.states[G.view];}
-function clockLeft(c){if(!G.clock)return 0;const i=ci(c);return G.clock.t[i]-(!G.over&&c===G.st.turn?Date.now()-G.clock.ts:0);}
+function clockRunning(){return G.clock&&!G.over&&G.moves.length>=2;}
+function clockLeft(c){if(!G.clock)return 0;const i=ci(c);return G.clock.t[i]-(clockRunning()&&c===G.st.turn?Date.now()-G.clock.ts:0);}
 function fmt(ms){ms=Math.max(0,ms);const s=Math.ceil(ms/1000);if(ms<10000)return (ms/1000).toFixed(1);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 
 function render(){if(!G)return;renderBoard();renderBars();renderMoves();renderStatus();renderCtrls();}
@@ -992,11 +993,11 @@ function barHTML(c){
   const left=clockLeft(c);
   const isBot=G.persona&&G.mode==='bot'&&c!==G.human;
   return `<div class="av">${isBot?G.persona.avatar:pcHTML(6*c,'sm')}</div><div class="who"><b>${nameFor(c)}${extra}</b><div class="mat">${mat}</div></div>
-    <div class="clock ${G.clock?'':'hide'} ${act?'act':''} ${G.clock&&left<20000&&act?'low':''}" id="clk${c}">${G.clock?fmt(left):''}</div>`;
+    <div class="clock ${G.clock?'':'hide'} ${act?'act':''} ${G.clock&&left<(G.clock.speed?3000:20000)&&act?'low':''}" id="clk${c}">${G.clock?fmt(left):''}</div>`;
 }
 function renderBars(){const bottom=G.flipped?-1:1;$('#botBar').innerHTML=barHTML(bottom);$('#topBar').innerHTML=barHTML(-bottom);}
 function renderClocks(){if(!G||!G.clock)return;for(const c of [1,-1]){const e=$('#clk'+c);if(!e)continue;const l=clockLeft(c);e.textContent=fmt(l);
-  const act=!G.over&&G.st.turn===c;e.classList.toggle('act',act);e.classList.toggle('low',act&&l<20000);}}
+  const act=!G.over&&G.st.turn===c;e.classList.toggle('act',act);e.classList.toggle('low',act&&l<(G.clock.speed?3000:20000));}}
 function renderMoves(){
   const s0=G.states[0];let h='';G.moves.forEach((m,i)=>{const white=(s0.turn===1)===(i%2===0);const no=s0.full+Math.floor((i+(s0.turn===1?0:1))/2);
     if(white)h+=`<span class="n">${no}.</span>`;else if(i===0)h+=`<span class="n">${no}…</span>`;
@@ -1053,7 +1054,7 @@ function promoPick(cands){
   $('#modalBox').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{closeModal();doMove(cands.find(m=>m.promo===+b.dataset.p));});
 }
 function spendClock(mover){
-  if(!G.clock)return true;const now=Date.now(),i=ci(mover);G.clock.t[i]-=now-G.clock.ts;
+  if(!G.clock)return true;const now=Date.now(),i=ci(mover);if(G.moves.length<2){G.clock.ts=now;return true;}G.clock.t[i]-=now-G.clock.ts;
   if(G.clock.t[i]<=0){G.clock.t[i]=0;G.clock.ts=now;endGame({w:-mover,r:'Time out',timeout:1});render();return false;}
   G.clock.t[i]+=G.clock.inc;G.clock.ts=now;return true;
 }
@@ -1086,7 +1087,8 @@ function doMove(m){
 function botLevel(){const p=G.persona;if(!p||p.id==='custom')return levelFor(G.elo);return p.opts?Object.assign({},p.opts):levelFor(p.level||p.rating);}
 function scheduleBot(){
   G.thinking=true;renderStatus();const id=G.id,p=G.persona;
-  const delay=G.moves.length?((p&&p.delay)||250):600;
+  let delay=G.moves.length?((p&&p.delay)||250):600;
+  if(G.clock&&G.clock.speed)delay=Math.min(delay,120);
   setTimeout(async()=>{
     if(!G||G.id!==id||G.over)return;
     const lvl=botLevel();
@@ -1333,7 +1335,8 @@ function renderRules(){$('#rulesBody').innerHTML=Object.values(VMETA).map(m=>`<d
   `<div class="card rule"><b>📏 Draw rules</b><p>Stalemate, threefold repetition, the 50-move rule and insufficient material (standard and Chess960) all end the game as a draw. You can also offer a draw; the bot accepts if it thinks the position is equal or it's losing.</p></div>
    <div class="card rule"><b>🤖 About GPT</b><p>GPT plays like the famous "ChatGPT plays chess" memes: it spawns pawns, teleports pieces, brings its queen back and sometimes just takes your king. You can't do any of that. GPT games start unrated, but you can turn Rated on before you start.</p></div>
    <div class="card rule"><b>🐟 Stockfish</b><p>The Stockfish bot, hints and the Board Editor's best move use the real Stockfish 18 engine (Stockfish.js), free software under the GNU GPL v3. Source: github.com/official-stockfish/Stockfish and github.com/nmrugg/stockfish.js. Stockfish only plays Standard and Chess960; in other variants those bots use RamBot.</p></div>
-   <div class="card rule"><b>⏱️ Clock</b><p>"3+2" means 3 minutes each, plus 2 seconds added after every move. Run out of time and you lose.</p></div>`;}
+   <div class="card rule"><b>⏱️ Clock</b><p>"3+2" means 3 minutes each, plus 2 seconds added after every move. Run out of time and you lose. Your clock starts after your first move.</p></div>
+   <div class="card rule"><b>⚡ Speed</b><p>10 seconds each to start, plus 1 second back after every move. Think fast!</p></div>`;}
 function renderSettings(){
   const th=[['blue','RamPace Blue','#dbe6ff','#4a72c4'],['wood','Classic Wood','#f0d9b5','#b58863'],['green','Tournament','#eeeed2','#769656'],['purple','Royal','#e7defa','#7d5fb5'],['slate','Slate','#cfd6df','#5d6b7c']];
   $('#themeGrid').innerHTML=th.map(t=>`<button class="chip ${CFG.theme===t[0]?'on':''}" data-th="${t[0]}"><span style="display:inline-block;width:44px;height:22px;border-radius:5px;background:linear-gradient(90deg,${t[2]} 50%,${t[3]} 50%);margin-bottom:4px"></span><br>${t[1]}</button>`).join('');
