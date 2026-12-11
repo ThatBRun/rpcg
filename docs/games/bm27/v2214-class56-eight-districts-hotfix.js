@@ -13,9 +13,9 @@ function stableDistrict(team){
 }
 function normalizedDistrict(team){
   if(!team||!isMissouri(team)||!HIGH_CLASSES.has(str(team.class)))return team?.district;
-  const n=Number(team.district);
-  if(Number.isFinite(n)&&n>=1&&n<=8)return String(Math.trunc(n));
-  if(Number.isFinite(n)&&n>0)return String(((Math.trunc(n)-1)%8)+1);
+  const n=Number(team.district);let lim=8;try{const c=Number((typeof current!=="undefined"?current:null)?.v346?.dpc?.[str(team.class)]);if(c>=2&&c<=40)lim=c}catch{}
+  if(Number.isFinite(n)&&n>=1&&n<=lim)return String(Math.trunc(n));
+  if(Number.isFinite(n)&&n>0)return String(((Math.trunc(n)-1)%lim)+1);
   return stableDistrict(team);
 }
 function normalizeTeam(team){

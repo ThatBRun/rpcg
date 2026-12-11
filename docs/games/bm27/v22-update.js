@@ -87,9 +87,9 @@ async function hydrateRealNationalPool(save=current){
     v.nationalDirectoryReady=true;v.nationalDirectoryLoadedStates=v.nationalDirectoryTotalStates;v.nationalDirectorySchoolCount=window.BM27NationalDirectory.length+(save.teams||[]).filter(t=>!t.nationalOnly&&t.name).length;
     v.nationalStatesRepresented=states.size+1;if((v.nationalPool||[]).length>=67)nationalFailCount280=0;else nationalFailCount280++;
     nationalRankingCache.key='';
-    if(stateComplete(save)&&!v.nationals)setTimeout(()=>{try{createNationals(save);syncNationalSchedule(save);persist?.();renderAll?.()}catch(e){console.warn('BM27 nationals startup creation',e)}},0);
+    if(nationalsReady(save)&&!v.nationals)setTimeout(()=>{try{createNationals(save);syncNationalSchedule(save);persist?.();renderAll?.()}catch(e){console.warn('BM27 nationals startup creation',e)}},0);
     const field=v.nationals?.field||[];const fieldTeams=field.map(id=>id==='national-user'?{state:'MO'}:nationalTeam(save,id)).filter(Boolean);const fieldStates=new Set(fieldTeams.map(stateCodeFromEntry));
-    if(v.nationals&&!v.nationals.championId&&fieldStates.size<10){v.nationals=null;for(const g of (save.schedule||[]).filter(g=>g.nationalTournament&&!g.played))g.__bm27Remove=true;save.schedule=(save.schedule||[]).filter(g=>!g.__bm27Remove);if(stateComplete(save))createNationals(save)}
+    if(v.nationals&&!v.nationals.championId&&fieldStates.size<10){v.nationals=null;for(const g of (save.schedule||[]).filter(g=>g.nationalTournament&&!g.played))g.__bm27Remove=true;save.schedule=(save.schedule||[]).filter(g=>!g.__bm27Remove);if(nationalsReady(save))createNationals(save)}
   }catch(e){nationalFailCount280++;console.warn('BM27 nationwide school preload failed (will retry later)',e?.message||e);v.nationalPool=diverseNationalPool(realSaveCandidates(save),save);v.nationalLoadError=e?.message||String(e)}finally{v.nationalHydrating=false;try{persist?.()}catch{};setTimeout(()=>{try{renderNationalsPage()}catch{}},0)}
   return v.nationalPool||[];
 }
@@ -138,6 +138,11 @@ function highestClassStateTournament(save=current){
   return (save?.tournaments||[]).find(t=>(t.type==='State Tournament'||t.kind==='State Tournament')&&Number(t.classNo)===top&&t.championId)||null;
 }
 function stateComplete(save=current){return !!highestClassStateTournament(save)}
+// v3.7.1: Selection Sunday is held the day the state tournaments start, so the field can be picked as soon as a state bracket exists
+function seasonStateTournaments(save=current){const S=Number(save?.season)||0;return (save?.tournaments||[]).filter(t=>(t.type==='State Tournament'||t.kind==='State Tournament')&&(!t.season||Number(t.season)===S))}
+function stateStarted(save=current){return seasonStateTournaments(save).some(t=>t.rounds?.[0]?.date)}
+function nationalsReady(save=current){return stateComplete(save)||stateStarted(save)}
+function lastStateFinal(save=current){const d=seasonStateTournaments(save).map(t=>new Date(t.rounds?.at?.(-1)?.date||0).getTime()).filter(x=>x>0);return d.length?Math.max(...d):0}
 function nationalTeam(save,id){if(id==='national-user'){const me=save.teams.find(t=>eq22(t.id,save.schoolId));return{id,name:me?.name||'Your School',mascot:me?.mascot||'',state:me?.state||'Missouri',rating:me?.rating||70,wins:me?.wins||0,losses:me?.losses||0,isUser:true,realSchool:true}}const local=save.v22.nationalPool.find(t=>eq22(t.id,id))||save.teams?.find(t=>eq22(t.id,id));if(local)return local;const raw=nationalDirectoryRows().find(t=>eq22(t.id,id));return raw?directoryEntry(raw):null}
 function ensureNationalOpponentProxy(save,id){
   if(!save||!id||id==='national-user')return null;
@@ -148,7 +153,7 @@ function ensureNationalOpponentProxy(save,id){
 }
 function matchObj(a,b,round){return{id:uid22(),team1Id:a||null,team2Id:b||null,round,status:'scheduled',score1:null,score2:null,winnerId:null}}
 function createNationals(save=current){
-  if(!save||save.v22.nationals||!stateComplete(save))return;
+  if(!save||save.v22.nationals||!nationalsReady(save))return;
   if(window.BM27NationalSelect)return createRealisticNationals(save);
   ensureNationalPool(save);if(!save.v22.nationalDirectoryReady||(save.v22.nationalPool||[]).length<67){hydrateRealNationalPool(save);return null}
   const fullRanks=(window.BM27V2718?.fullNationalRankings?.(save)||fullNationalRankings(save)),ranks=fullRanks.slice(0,100),userRank=(window.BM27V2718?.nationalUserRank?.(save)||nationalUserRank(save));
@@ -169,7 +174,7 @@ function createNationals(save=current){
   // the field is locked in now, but nothing is announced until Selection Sunday (the Sunday after the last state final)
   const finals=(save.tournaments||[]).filter(t=>t.type==='State Tournament'||t.kind==='State Tournament').map(t=>t.rounds?.at?.(-1)?.date).filter(Boolean).map(d=>new Date(d).getTime());
   const finalIso=finals.length?new Date(Math.max(...finals)).toISOString():(autoState?.rounds?.at?.(-1)?.date||save.day);const sel=new Date(Math.max(new Date(finalIso).getTime()||0,new Date(save.day).getTime()||0));sel.setDate(sel.getDate()+1);while(sel.getDay()!==0)sel.setDate(sel.getDate()+1);sel.setHours(17,0,0,0);
-  const n=save.v22.nationals={season:save.season,status:'Selection Sunday',pending:true,placement:true,selectionDate:sel.toISOString(),userSelected,userSeed:userSelected?(field.findIndex(id=>id==='national-user')+1||null):null,lastFourOut:ranks.filter(x=>!field.some(id=>eq22(id,x.id))).slice(0,4).map(x=>x.id),userRank,field,rounds:[],places:{},championId:null,automaticBidId:autoFieldId||null,automaticBidClass:Number(autoState?.classNo)||highestClassNumber(save)};
+  const n=save.v22.nationals={season:save.season,status:'Selection Sunday',pending:true,placement:true,selectionDate:sel.toISOString(),userSelected,userSeed:userSelected?(field.findIndex(id=>id==='national-user')+1||null):null,lastFourOut:ranks.filter(x=>!field.some(id=>eq22(id,x.id))).slice(0,4).map(x=>x.id),userRank,field,rounds:[],places:{},championId:null,automaticBidId:autoFieldId||sel.field.find(id=>sel.meta?.[id]?.bid==='auto'&&sel.meta?.[id]?.st==='MO')||null,automaticBidClass:autoFieldId?(Number(autoState?.classNo)||highestClassNumber(save)):null,autoByRank:!autoFieldId};
   return n;
 }
 // v3.4.4: realistic selection — every state's best team gets an automatic bid, 17 at-large, real seeding.
@@ -177,8 +182,9 @@ function createRealisticNationals(save){
   const autoState=highestClassStateTournament(save),autoChampId=autoState?.championId,autoIsUser=autoChampId&&eq22(autoChampId,save.schoolId);
   const autoFieldId=autoIsUser?'national-user':autoChampId;
   const sel=window.BM27NationalSelect(save,{autoFieldId});if(!sel||(sel.field||[]).length<68)return null;
-  const finals=(save.tournaments||[]).filter(t=>t.type==='State Tournament'||t.kind==='State Tournament').map(t=>t.rounds?.at?.(-1)?.date).filter(Boolean).map(d=>new Date(d).getTime());
-  const sel2=new Date(Math.max(finals.length?Math.max(...finals):0,new Date(save.day).getTime()||0));sel2.setDate(sel2.getDate()+1);while(sel2.getDay()!==0)sel2.setDate(sel2.getDate()+1);sel2.setHours(17,0,0,0);
+  // v3.7.1: Selection Sunday = the day the state tournaments start (first round of the earliest state bracket)
+  const starts=seasonStateTournaments(save).map(t=>new Date(t.rounds?.[0]?.date||0).getTime()).filter(x=>x>0);
+  const sel2=new Date(starts.length?Math.min(...starts):(new Date(save.day).getTime()||Date.now()));sel2.setHours(0,0,0,0);
   const n=save.v22.nationals={season:save.season,status:'Selection Sunday',pending:true,placement:true,realistic:true,selectionDate:sel2.toISOString(),userSelected:sel.userSelected,userSeed:sel.userSelected?sel.field.indexOf('national-user')+1:null,userRank:sel.userRank,field:sel.field,meta:sel.meta,lastFourOut:sel.lastFourOut,autoCount:sel.autoCount,statesRepresented:sel.states,rounds:[],places:{},championId:null,automaticBidId:autoFieldId||null,automaticBidClass:Number(autoState?.classNo)||highestClassNumber(save)};
   return n;
 }
@@ -186,9 +192,9 @@ function revealNationals(save=current){
   const n=save?.v22?.nationals;if(!n||!n.pending)return n;n.pending=false;n.selectionShown=true;n.bracketStart=new Date(Math.max(new Date(n.selectionDate).getTime(),new Date(save.day).getTime())).toISOString();const userSelected=n.userSelected,userRank=n.userRank,autoIsUser=n.automaticBidId==='national-user',autoFieldId=n.automaticBidId,field=n.field;
   n.status=userSelected?'Selected':'Missed Field';
   const autoTeam=autoFieldId?nationalTeam(save,autoFieldId):null;
-  if(autoTeam)save.news?.unshift({date:save.day,text:`MARCH MADNESS AUTO BID: ${autoTeam.name} earned the automatic bid by winning the Class ${n.automaticBidClass} Missouri State Tournament.`});
+  if(autoTeam)save.news?.unshift({date:save.day,text:n.autoByRank?`MARCH MADNESS AUTO BID: ${autoTeam.name} earned Missouri's automatic bid as the state's top-ranked team.`:`MARCH MADNESS AUTO BID: ${autoTeam.name} earned the automatic bid by winning the Class ${n.automaticBidClass} Missouri State Tournament.`});
   if(!userSelected)save.news?.unshift({date:save.day,text:`Varsity March Madness selection: ${myTeam().name} finished No. ${userRank} nationally and missed the 68-team field.`});
-  else save.news?.unshift({date:save.day,text:autoIsUser?`NATIONALS: ${myTeam().name} is going to March Madness automatically as the Class ${n.automaticBidClass} Missouri state champion!`:`NATIONALS: ${myTeam().name} earned the No. ${userRank} national ranking and was selected for the 68-team Varsity March Madness field!`});
+  else save.news?.unshift({date:save.day,text:autoIsUser?(n.autoByRank?`NATIONALS: ${myTeam().name} is going to March Madness automatically as Missouri's top-ranked team!`:`NATIONALS: ${myTeam().name} is going to March Madness automatically as the Class ${n.automaticBidClass} Missouri state champion!`):`NATIONALS: ${myTeam().name} earned the No. ${userRank} national ranking and was selected for the 68-team Varsity March Madness field!`});
   const playInSeeds=field.slice(60,68);const first=[];for(let i=0;i<4;i++){const m=matchObj(playInSeeds[i],playInSeeds[7-i],'First Four');m.pool=[61,68];m.label='First Four';first.push(m)}n.rounds.push({name:'First Four',matches:first});driveNationalRound(save);syncNationalSchedule(save);try{persist()}catch{}return n;
 }
 function simNationalScore(a,b,save=current){const p=profile(save),ar=(a?.rating||70)+(a?.isUser?p.userBoost:0),br=(b?.rating||70)+(b?.isUser?p.userBoost:0)+(a?.isUser?p.oppBoost:0);let s1=Math.round(58+ar*.18+(ar-br)*.34+(Math.random()-.5)*18),s2=Math.round(58+br*.18+(br-ar)*.30+(Math.random()-.5)*18);if(s1===s2)s1++;return[Math.max(35,s1),Math.max(35,s2)]}
@@ -231,7 +237,7 @@ function nationalRoundDate(save,roundName){
   const stateFinal=state?.rounds?.at?.(-1)?.date||state?.rounds?.at?.(-1)?.matches?.[0]?.date||save.day||new Date().toISOString();
   const nn=save?.v22?.nationals,sel=nn?.selectionDate;
   // v3.4.3: a fixed calendar from Selection Sunday (or the day the bracket was revealed, if later) — rounds never drift
-  const base=sel?new Date(nn.bracketStart||sel):new Date(Math.max(new Date(stateFinal).getTime()||0,new Date(save.day||0).getTime()||0));
+  const base=sel?new Date(Math.max(new Date(nn.bracketStart||sel).getTime(),lastStateFinal(save))):new Date(Math.max(new Date(stateFinal).getTime()||0,new Date(save.day||0).getTime()||0));
   const offsets=sel?{'First Four':2,'Round of 64':4,'Round of 32':6,'Sweet 16':9,'Elite Eight':11,'Final Four':14,'Championship':16}:{'First Four':3,'Round of 64':5,'Round of 32':8,'Sweet 16':11,'Elite Eight':14,'Final Four':18,'Championship':21};
   base.setDate(base.getDate()+(offsets[roundName]??5));base.setHours(19,0,0,0);if(sel){const t=new Date(save.day);t.setDate(t.getDate()+1);t.setHours(19,0,0,0);if(base<t)return t.toISOString()}return base.toISOString();
 }
@@ -299,7 +305,7 @@ function bracketNationalHTML(n){
   return `<div class="national-bracket-shell">${first}${body}</div>`;
 }
 function renderNationalsPage(){
-  const el=$22('v22NationalsContent');if(!el||!current)return;ensureV22(current);if(stateComplete(current)&&!current.v22.nationals)createNationals(current);driveNationalRound(current);syncNationalSchedule(current);const ranks=nationalRankings(current),n=current.v22.nationals,waiting=userNationalMatch(current);const userRank=nationalUserRank(current),realReady=!!current.v22.nationalDirectoryReady&&nationalDirectoryRows().length>0;
+  const el=$22('v22NationalsContent');if(!el||!current)return;ensureV22(current);if(nationalsReady(current)&&!current.v22.nationals)createNationals(current);driveNationalRound(current);syncNationalSchedule(current);const ranks=nationalRankings(current),n=current.v22.nationals,waiting=userNationalMatch(current);const userRank=nationalUserRank(current),realReady=!!current.v22.nationalDirectoryReady&&nationalDirectoryRows().length>0;
   el.innerHTML=`<div class="section-head"><div><p class="eyebrow">FULL NATIONAL RANKING POOL • TOP 100 SHOWN</p><h2>National Rankings & Varsity March Madness</h2></div><span class="tag">Your Rank: #${userRank}</span></div><div class="metrics"><div class="metric"><span>National Field</span><b>Top 68</b></div><div class="metric"><span>Your National Rank</span><b>#${userRank}</b></div><div class="metric"><span>Nationals Status</span><b>${n?.status||'Regular Season'}</b></div></div>${n&&n.pending?`<article class="card nat-selsun-card"><p class="eyebrow">SELECTION SUNDAY · ${new Date(n.selectionDate).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p><h3>The 68-team field is set. Nobody knows it yet.</h3><p class="muted">${new Date(current.day)>=new Date(n.selectionDate)?'It is Selection Sunday — watch the show to reveal the field and the bracket.':'The show airs on Selection Sunday. Advance to Sunday to watch it.'}</p>${new Date(current.day)>=new Date(n.selectionDate)?'<button class="primary" id="v22SelSun">WATCH SELECTION SUNDAY</button>':''}</article>`:n?`<article class="card"><div class="section-head"><h3>Varsity March Madness</h3>${waiting?`<div class="schedule-actions"><button id="v22PlayNational" class="primary">Play</button><button id="v22WatchNational" class="secondary">Watch Live</button></div>`:''}</div>${bracketNationalHTML(n)}</article>`:stateComplete(current)&&!realReady?`<article class="card"><h3>Building the real-school national field…</h3><p class="muted">BM27 is loading the nationwide high-school directory. ${current.v22.nationalDirectoryLoadedStates||0}/${current.v22.nationalDirectoryTotalStates||51} state directories loaded. ${current.v22.nationalLoadError?`Directory note: ${current.v22.nationalLoadError}`:'March Madness waits for the national preload so Missouri cannot fill the whole field.'}</p></article>`:'<article class="card"><h3>Selection happens after Missouri State</h3><p class="muted">Finish in the national Top 68 when Missouri postseason ends to earn a Varsity March Madness bid. The highest-class Missouri state champion receives an automatic bid.</p></article>'}<div class="section-head" style="margin-top:20px"><div><h3>National Top 100</h3><p class="muted small">Every loaded out-of-state school is eligible for the national board. Missouri schools have a reduced national-selection weight, except your school.</p></div><span class="tag">${fullNationalRankings(current).length.toLocaleString()} ranked</span></div><div class="table-wrap"><table><thead><tr><th>#</th><th>School</th><th>State</th><th>Record</th><th>OVR</th></tr></thead><tbody>${ranks.map(t=>`<tr class="${t.isUser?'ranking-user':''}"><td>${t.rank}</td><td><b>${t.name}</b>${t.isUser?' <span class="tag">YOU</span>':''}</td><td>${t.state}</td><td>${t.wins}-${t.losses}</td><td>${t.rating}</td></tr>`).join('')}</tbody></table></div>`;
   $22('v22SelSun')?.addEventListener('click',()=>window.BM27SelectionSunday?.open?.());$22('v22PlayNational')?.addEventListener('click',()=>playNationalGame(false));$22('v22WatchNational')?.addEventListener('click',()=>playNationalGame(true));
 }
@@ -336,7 +342,7 @@ function installHooks(){
   const baseOpponent=opponent;opponent=function(g){const normal=baseOpponent(g);if(normal)return normal;if(current&&g?.nationalOpponentId)return nationalTeam(current,g.nationalOpponentId)||null;return null};
   const baseNew=newCareer;newCareer=function(...args){const s=baseNew(...args);s.v22=s.v22||{};s.v22.lastStateTitles=Number(s.history?.titles)||0;ensureV22(s);syncDifficultyMoney(s,true);s.day=seasonStart(s).toISOString();normalizeCalendar(s);return s};
   const baseOpen=openSave;openSave=function(id){baseOpen(id);if(current){ensureV22(current);enrichInjuries();syncNationalSchedule(current);renderMissouriRankings();renderNationalsPage()}};
-  const baseSim=simulateGame;simulateGame=function(g){if(!current||!g)return;ensureV22(current);if(g.nationalMatchId)return simulateNationalScheduleGame(g);const opp=opponent(g),p=profile();const originalOpp=opp?.rating;if(opp)opp.rating=Math.max(35,(opp.rating||70)+p.oppBoost);try{return baseSim(g)}finally{if(opp&&originalOpp!=null)opp.rating=originalOpp;advanceNationalWorld(current);enrichInjuries();syncStateBonus();if(stateComplete(current)&&!current.v22.nationals)createNationals(current);syncNationalSchedule(current);persist()}};
+  const baseSim=simulateGame;simulateGame=function(g){if(!current||!g)return;ensureV22(current);if(g.nationalMatchId)return simulateNationalScheduleGame(g);const opp=opponent(g),p=profile();const originalOpp=opp?.rating;if(opp)opp.rating=Math.max(35,(opp.rating||70)+p.oppBoost);try{return baseSim(g)}finally{if(opp&&originalOpp!=null)opp.rating=originalOpp;advanceNationalWorld(current);enrichInjuries();syncStateBonus();if(nationalsReady(current)&&!current.v22.nationals)createNationals(current);syncNationalSchedule(current);persist()}};
   const baseRender=renderAll;renderAll=function(){if(current){ensureV22(current);enrichInjuries();normalizeCalendar(current);syncNationalSchedule(current)}const r=baseRender();if(current){renderMissouriRankings();showInjuryStrip();patchDifficultyUI();if($22('v22NationalsPage')?.classList.contains('active'))renderNationalsPage();syncStateBonus()}return r};
   renderRankings=renderMissouriRankings;getRank=function(team){return current.teams.filter(t=>!t.nationalOnly&&!t.outOfState).slice().sort((a,b)=>power(b)-power(a)).findIndex(t=>eq22(t.id,team.id))+1};
   const baseOff=applyOffseason;applyOffseason=function(){const r=baseOff();if(current){ensureV22(current);current.v22.nationalSeason=Number(current.season);current.v22.nationalPool=null;current.v22.nationals=null;current.v22.nationalDirectoryReady=false;current.v22.nationalDirectoryLoadedStates=0;ensureNationalPool(current);current.day=`${current.season}-05-30T12:00:00`;persist();renderAll()}return r};
@@ -347,5 +353,5 @@ window.BM27ResolveNationalTeam=function(id){if(!current||id==null)return null;en
 window.BM27SimulateNationalScheduleGame=function(g){return simulateNationalScheduleGame(g)};
 window.BM27WatchLiveGame=function(g){return watchMissouriLive(g)};
 window.BM27RunLivePresentation=runLivePresentation;
-window.BM27V22={version:VERSION,ensure:ensureV22,nationalRankings,fullNationalRankings,nationalUserRank,createNationals,revealNationals,nationalTeam,driveNationalRound,userNationalMatch,syncNationalSchedule,renderNationalsPage,hydrateRealNationalPool};
+window.BM27V22={version:VERSION,nationalsReady,stateStarted,lastStateFinal,ensure:ensureV22,nationalRankings,fullNationalRankings,nationalUserRank,createNationals,revealNationals,nationalTeam,driveNationalRound,userNationalMatch,syncNationalSchedule,renderNationalsPage,hydrateRealNationalPool};
 })();

@@ -36,7 +36,7 @@ function enforce(s=save()){
   if(!s||off(s))return;const end=endOf(s),today=new Date(s.day),eng=window.BM27SeasonEngine?.state?.(s);
   const sched=s.schedule||[];const seen=known.get(s.id);let removed=0,moved=0;
   // 0) once a season: spread the remaining regular season out so the last games are played on Feb 25
-  const regU=g=>!g.played&&!g.tournamentId&&!isPost(g,s);
+  const regU=g=>!g.played&&!g.tournamentId&&!g.forced&&!isPost(g,s);
   if(today<end){const pend=sched.filter(g=>regU(g)&&new Date(g.date)>today);
     if(pend.length&&!pend.some(g=>g.v330s===Number(s.season))){const tdays=new Set(sched.filter(g=>g.tournamentId).map(g=>String(g.date).slice(0,10)));moved+=squeeze(pend,new Date(Math.max(today.getTime()+DAY,new Date(pend.sort((x,y)=>new Date(x.date)-new Date(y.date))[0].date).getTime())),end,DAY,true);
       for(const g of pend){let k=0;while(tdays.has(String(g.date).slice(0,10))&&k++<3){const d=new Date(g.date);d.setDate(d.getDate()-1);g.date=d.toISOString()}}
@@ -45,11 +45,11 @@ function enforce(s=save()){
   if(eng&&today<end&&eng.v330Stretch!==Number(s.season)){const ai=eng.games.filter(g=>g.status!=='final'&&!g.userVisible&&!g.tournamentId&&!isPost(g,s)&&Number(g.season||s.season)===Number(s.season)&&new Date(g.date)>today);
     if(ai.length){moved+=squeeze(ai,new Date(Math.max(today.getTime()+DAY,new Date(ai.sort((x,y)=>new Date(x.date)-new Date(y.date))[0].date).getTime())),end,0,true);eng.v330Stretch=Number(s.season)}}
   // a) new games of yours dated after Feb 25 (or any new regular game once Feb 25 has passed) are refused
-  if(seen){for(let i=sched.length-1;i>=0;i--){const g=sched[i];if(seen.has(String(g.id))||g.played||isPost(g,s))continue;
+  if(seen){for(let i=sched.length-1;i>=0;i--){const g=sched[i];if(seen.has(String(g.id))||g.played||g.forced||isPost(g,s))continue;
     if(new Date(g.date)>end||today>end){if(g.tournamentId)continue;sched.splice(i,1);removed++;if(eng&&g.engineGameId)eng.games=eng.games.filter(x=>!eq(x.id,g.engineGameId))}}}
   // b) your existing unplayed regular games after Feb 25 move earlier (one per day at most)
-  const late=sched.filter(g=>!g.played&&!g.tournamentId&&!isPost(g,s)&&new Date(g.date)>end);
-  if(late.length&&today<end){const pending=sched.filter(g=>!g.played&&!g.tournamentId&&!isPost(g,s)&&new Date(g.date)>today);
+  const late=sched.filter(g=>!g.played&&!g.tournamentId&&!g.forced&&!isPost(g,s)&&new Date(g.date)>end);
+  if(late.length&&today<end){const pending=sched.filter(g=>!g.played&&!g.tournamentId&&!g.forced&&!isPost(g,s)&&new Date(g.date)>today);
     moved+=squeeze(pending,new Date(today.getTime()+DAY),end,DAY);
     // too many games for the days left: drop the extras
     for(const g of pending)if(new Date(g.date)>end){if(g.seniorNight||eq(g.id,s.seniorNightGameId)){g.date=new Date(end).toISOString();continue}const i=sched.indexOf(g);if(i>=0){sched.splice(i,1);removed++;if(eng&&g.engineGameId)eng.games=eng.games.filter(x=>!eq(x.id,g.engineGameId))}}
@@ -64,8 +64,8 @@ function enforce(s=save()){
 }
 // date pickers: can't pick past Feb 25; forms with a later date (or anything once it has passed) are stopped
 function capInputs(){const s=save();if(!s)return;if(off(s)){document.querySelectorAll('input[type="date"][max]').forEach(i=>i.removeAttribute('max'));return}const k=endKey(s);
-  document.querySelectorAll('input[type="date"]').forEach(i=>{if(i.max!==k)i.max=k;if(i.value&&i.value>k){i.value=k}})}
-function blocked(root){const s=save();if(!s||!root||off(s))return false;const dates=[...root.querySelectorAll('input[type="date"]')];if(!dates.length)return false;
+  document.querySelectorAll('input[type="date"]:not([data-force])').forEach(i=>{if(i.max!==k)i.max=k;if(i.value&&i.value>k){i.value=k}})}
+function blocked(root){const s=save();if(!s||!root||off(s)||root.dataset?.force)return false;const dates=[...root.querySelectorAll('input[type="date"]')];if(!dates.length)return false;
   const k=endKey(s);if(new Date(s.day)>endOf(s))return'The regular season ended Feb 25 — no more games or tournaments can be added.';
   if(dates.some(i=>i.value&&i.value>k))return`The regular season ends Feb 25 — pick a date on or before ${fmt(endOf(s))}.`;return false}
 const isCancel=b=>!!b&&(/cancel|close/i.test(b.value||'')||b.classList?.contains('icon-btn')||b.formNoValidate);

@@ -11,7 +11,7 @@ function classMax(save=current){
 function rebalanceClass(save,c,count){
  const teams=(save?.teams||[]).filter(t=>!t?.outOfState&&!t?.nationalOnly&&Number(t.class)===Number(c)).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
  if(!teams.length)return;
- count=Math.max(8,Math.min(16,Number(count)||16));
+ count=Math.max(2,Math.min(40,Number(count)||16));
  teams.forEach((t,i)=>t.district=String((i%count)+1));
 }
 function repairManualClasses(save=current){
@@ -20,7 +20,7 @@ function repairManualClasses(save=current){
  if(max>6)save.v231.manualClassFloorMax=Math.max(Number(save.v231.manualClassFloorMax)||6,max);
  let changed=false;
  for(let c=7;c<=max;c++){
-   const cnt=Math.max(8,Math.min(16,Number(save.v231.manualClassDistricts[c])||16));save.v231.manualClassDistricts[c]=cnt;
+   const own=Number(save.v346?.dpc?.[c]);const cnt=own>=2&&own<=40?own:Math.max(8,Math.min(16,Number(save.v231.manualClassDistricts[c])||16));save.v231.manualClassDistricts[c]=cnt;
    const teams=(save.teams||[]).filter(t=>!t.outOfState&&!t.nationalOnly&&Number(t.class)===c);
    if(teams.length){const invalid=teams.some(t=>Number(t.district)<1||Number(t.district)>cnt)||new Set(teams.map(t=>Number(t.district))).size<Math.min(cnt,teams.length);if(invalid){rebalanceClass(save,c,cnt);changed=true}}
  }

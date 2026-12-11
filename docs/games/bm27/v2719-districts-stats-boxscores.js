@@ -15,7 +15,7 @@ function queuePersist(){
 }
 function isMissouriTeam(t){return !!t&&!t.outOfState&&!t.nationalOnly&&Number.isFinite(Number(t.class))}
 function districtLimit(classNo,save=current){
-  const c=Number(classNo);
+  const c=Number(classNo);const custom=Number(save?.v346?.dpc?.[c]);if(custom>=2&&custom<=40)return custom;
   if(c>=1&&c<=4)return 16;
   if(c===5||c===6)return 8;
   if(c>=7)return Math.max(8,Math.min(16,Math.round(Number(save?.v231?.manualClassDistricts?.[c])||16)));

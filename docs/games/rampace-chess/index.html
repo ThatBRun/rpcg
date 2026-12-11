@@ -117,6 +117,9 @@ input[type=text],textarea,select{width:100%;background:var(--panel);border:1px s
 #bubble{position:absolute;left:50%;top:10px;transform:translate(-50%,-8px);max-width:88%;background:#fff;color:#0b1630;border-radius:14px;padding:9px 14px;font-weight:700;font-size:14px;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.45);z-index:20;pointer-events:none;opacity:0;transition:.25s;text-align:center}
 #bubble.on{opacity:1;transform:translate(-50%,0)}
 #bubble .who{display:block;font-size:11px;color:#4a72c4;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
+.mq{display:inline-block;margin-left:4px;min-width:18px;padding:0 3px;height:18px;line-height:18px;border-radius:9px;color:#fff;font-size:10px;font-weight:900;text-align:center;vertical-align:1px}
+.qb{position:absolute;top:2%;right:2%;z-index:6;min-width:36%;height:36%;padding:0 3px;border-radius:99px;color:#fff;font-weight:900;font-size:calc(var(--bs)/40);display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.4);border:2px solid #fff}
+.qchip{display:inline-block;min-width:24px;height:20px;line-height:20px;border-radius:10px;color:#fff;font-size:11px;font-weight:900;text-align:center;margin-right:6px}
 /* modal */
 #modal{position:fixed;inset:0;background:rgba(3,7,18,.72);display:none;place-items:center;z-index:50;padding:20px;backdrop-filter:blur(4px)}
 #modal.on{display:grid}
@@ -831,6 +834,87 @@ function gptChaos(st){
   return {next:n,from,to,san,line};
 }
 
+// ===== Game Review: move ratings =====
+const QUAL={
+ brilliant:{n:'Brilliant',s:'!!',c:'#1fc8b0'},
+ excellent:{n:'Excellent',s:'!',c:'#4caf50'},
+ good:{n:'Good',s:'✓',c:'#8bc34a'},
+ ok:{n:'OK',s:'~',c:'#b9b06a'},
+ mistake:{n:'Mistake',s:'?',c:'#ff9f43'},
+ bad:{n:'Bad',s:'✗',c:'#ff6b4a'},
+ blunder:{n:'Blunder',s:'??',c:'#e5383b'},
+ illegal:{n:'Illegal',s:'🤖',c:'#7d5fb5'}
+};
+const QORDER=['brilliant','excellent','good','ok','mistake','bad','blunder'];
+function wp(cp){if(cp>MATE-1000)cp=2000;if(cp<-MATE+1000)cp=-2000;return 1/(1+Math.pow(10,-cp/400));}
+function evalPos(st){
+  const ms=legal(st);const res=result(st,ms,null);
+  if(res)return {s:res.w===0?0:(res.w===st.turn?MATE:-MATE),best:null,n:0};
+  if(ms.length===1){const n=ms[0].next||make(st,ms[0]);const ms2=legal(n);const r2=result(n,ms2,null);
+    let s;if(r2)s=-(r2.w===0?0:(r2.w===n.turn?MATE:-MATE));else{const t=think(n,{depth:3,noise:0,blunder:0,time:150});s=t?-t.score:0;}
+    return {s,best:ms[0],n:1};}
+  const t=think(st,{depth:4,noise:0,blunder:0,time:230});
+  return {s:t?t.score:0,best:t?t.move:null,n:ms.length};
+}
+function cheapestTaker(st,sq){let mn=99;for(const m of legal(st,x=>x.to===sq&&x.cap))mn=Math.min(mn,m.drop?1:[0,1,3,3,5,9,0][Math.abs(st.b[m.from])]||99);return mn;}
+function isSacrifice(before,after,mv){
+  if(mv.chaos||/^O-O|@/.test(mv.san)||after.v==='atomic'||after.v==='antichess')return false;
+  const V=[0,1,3,3,5,9,0];const p=Math.abs(after.b[mv.to]);if(!p||p===1||p===6)return false;
+  const cv=V[Math.abs(before.b[mv.to])]||0;const mover=before.turn;
+  if(!attacked(after.b,mv.to,-mover))return false;
+  const def=attacked(after.b,mv.to,mover);const cheap=cheapestTaker(after,mv.to);if(cheap===99)return false;
+  return (!def&&V[p]>cv)||(cheap+cv<V[p]);
+}
+function startReview(){
+  if(!G||!G.moves.length){toast('Play some moves first');return;}
+  if(G.review&&G.review.done){showReviewSummary();return;}
+  const id=G.id,n=G.moves.length;const ev=new Array(n+1);let i=0;
+  G.review={done:false,q:[]};
+  modal(`<h2>⭐ Game Review</h2><p id="revTxt">Analyzing your game…</p><div style="height:10px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-bottom:14px"><div id="revBar" style="height:100%;width:0;background:var(--acc);transition:width .2s"></div></div><button class="btn sec sm" onclick="cancelReview()">Cancel</button>`);
+  const step=()=>{
+    if(!G||G.id!==id||!G.review||G.review.cancel)return;
+    ev[i]=evalPos(G.states[i]);i++;
+    const pct=Math.round(i/(n+1)*100);const bar=$('#revBar'),tx=$('#revTxt');
+    if(bar)bar.style.width=pct+'%';if(tx)tx.textContent=`Analyzing move ${Math.min(i,n)} of ${n}…`;
+    if(i<=n)setTimeout(step,0);else finishReview(ev);
+  };
+  setTimeout(step,60);
+}
+function cancelReview(){if(G&&G.review&&!G.review.done)G.review=null;closeModal();render();}
+function finishReview(ev){
+  const q=[];const acc={1:[],[-1]:[]};
+  for(let i=0;i<G.moves.length;i++){
+    const mv=G.moves[i],before=G.states[i],after=G.states[i+1],mover=before.turn;
+    if(mv.chaos){q.push({k:'illegal'});continue;}
+    const best=ev[i].s,got=-ev[i+1].s;
+    const loss=Math.max(0,wp(best)-wp(got));
+    let k=loss<=.02?'excellent':loss<=.05?'good':loss<=.10?'ok':loss<=.15?'mistake':loss<=.22?'bad':'blunder';
+    if(ev[i].n===1)k='excellent';
+    if(k==='excellent'&&wp(best)<.97&&wp(got)>=.45&&isSacrifice(before,after,mv))k='brilliant';
+    let bestSan='';const bm=ev[i].best;
+    if(bm&&!(bm.from===(mv.from)&&bm.to===mv.to)&&loss>.05){try{bestSan=sanBase(before,bm,legal(before));}catch(e){}}
+    q.push({k,loss,best:bestSan});
+    acc[mover].push(Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*loss*100)-3.1669)));
+  }
+  const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*10)/10:null;
+  G.review={done:true,q,acc:{1:avg(acc[1]),[-1]:avg(acc[-1])}};
+  if(G.mode!=='local'){const me=G.human;S.review=S.review||{games:0,accSum:0,brill:0,blund:0};
+    if(!G.reviewCounted){G.reviewCounted=true;S.review.games++;S.review.accSum+=G.review.acc[me]||0;
+      q.forEach((x,i)=>{if(G.moves[i].mover===me){if(x.k==='brilliant')S.review.brill++;if(x.k==='blunder')S.review.blund++;}});saveS();}}
+  showReviewSummary();render();
+}
+function showReviewSummary(){
+  const r=G.review;const cnt={1:{},[-1]:{}};
+  r.q.forEach((x,i)=>{const m=G.moves[i].mover;cnt[m][x.k]=(cnt[m][x.k]||0)+1;});
+  const nm=c=>G.mode==='local'?(c===1?'White':'Black'):(c===G.human?'You':(G.persona?G.persona.name:'RamBot'));
+  const cols=[1,-1];
+  const rows=QORDER.concat(r.q.some(x=>x.k==='illegal')?['illegal']:[]).map(k=>`<tr><td style="text-align:left"><span class="qchip" style="background:${QUAL[k].c}">${QUAL[k].s}</span> ${QUAL[k].n}</td>${cols.map(c=>`<td><b>${cnt[c][k]||0}</b></td>`).join('')}</tr>`).join('');
+  modal(`<h2>⭐ Game Review</h2>
+   <div class="grid g2" style="margin:6px 0 12px">${cols.map(c=>`<div class="st"><b>${r.acc[c]===null?'–':r.acc[c]+'%'}</b><small>${nm(c)} accuracy</small></div>`).join('')}</div>
+   <div style="max-height:46vh;overflow:auto"><table><tr><th style="text-align:left">Move</th>${cols.map(c=>`<th>${nm(c)}</th>`).join('')}</tr>${rows}</table></div>
+   <div class="grid g2" style="margin-top:14px"><button class="btn" onclick="closeModal();G.view=1;render()">▶ Step through moves</button><button class="btn sec" onclick="closeModal()">Close</button></div>`);
+}
+
 // ===== RamPace Chess UI =====
 const $=s=>document.querySelector(s);
 const GLY={1:'♟︎',2:'♞︎',3:'♝︎',4:'♜︎',5:'♛︎',6:'♚︎'};
@@ -965,6 +1049,7 @@ function renderBoard(){
     if(CFG.coords){if(col===0)inner+=`<span class="co r">${r+1}</span>`;if(row===7)inner+=`<span class="co f">${'abcdefgh'[f]}</span>`;}
     if(st.b[s])inner+=pcHTML(st.b[s]);
     const t=tg.get(s);if(t)inner+=`<span class="${t}"></span>`;
+    if(G.review&&G.review.done&&last&&s===last.to){const vi=(G.view===null?G.moves.length:G.view)-1;const rq=G.review.q[vi];if(rq)inner+=`<span class="qb" style="background:${QUAL[rq.k].c}">${QUAL[rq.k].s}</span>`;}
     h+=`<div class="${cls}" data-s="${s}">${inner}</div>`;
   }
   $('#board').innerHTML=h;
@@ -1002,12 +1087,18 @@ function renderMoves(){
   const s0=G.states[0];let h='';G.moves.forEach((m,i)=>{const white=(s0.turn===1)===(i%2===0);const no=s0.full+Math.floor((i+(s0.turn===1?0:1))/2);
     if(white)h+=`<span class="n">${no}.</span>`;else if(i===0)h+=`<span class="n">${no}…</span>`;
     const cur=(G.view===null?G.moves.length:G.view)===i+1;
-    h+=`<span class="m ${cur?'cur':''}" data-i="${i+1}">${m.san}</span>`;});
+    const rq=G.review&&G.review.done?G.review.q[i]:null;
+    h+=`<span class="m ${cur?'cur':''}" data-i="${i+1}">${m.san}${rq?`<span class="mq" style="background:${QUAL[rq.k].c}">${QUAL[rq.k].s}</span>`:''}</span>`;});
   const el=$('#moves');el.innerHTML=h||'<span class="n">No moves yet</span>';
   const c=el.querySelector('.cur');if(c)c.scrollIntoView({block:'nearest',inline:'nearest'});
 }
 function renderStatus(){
   const e=$('#status');let t='',act=false;const st=G.st;
+  const rvi=G.view===null?G.moves.length:G.view;
+  if(G.review&&G.review.done&&rvi>0&&(G.view!==null||G.over)){const rq=G.review.q[rvi-1],mv=G.moves[rvi-1];
+    const s0=G.states[0],wm=(s0.turn===1)===((rvi-1)%2===0),no=s0.full+Math.floor((rvi-1+(s0.turn===1?0:1))/2);
+    t=`${no}${wm?'.':'…'} ${mv.san}: ${QUAL[rq.k].n}${rq.best?` · best was ${rq.best}`:''}`;e.textContent=t;e.style.color=QUAL[rq.k].c;e.classList.remove('act');return;}
+  e.style.color='';
   if(G.view!==null)t=`Reviewing move ${G.view} of ${G.moves.length} · tap ▶ to go back to the game`;
   else if(G.over)t=resultText(G.res);
   else if(G.thinking){t=(G.persona?G.persona.name:'RamBot')+' is thinking…';act=true;}
@@ -1062,7 +1153,7 @@ function commitMove(st,nx,san,from,to,mover,info){
   G.st=nx;G.states.push(nx);G.hist.push(posKey(nx));G.legal=legal(nx);
   const res=result(nx,G.legal,G.hist);const chk=inCheck(nx);
   if(!/[#]$/.test(san)){if(res&&(res.r==='Checkmate'||res.r==='King captured'))san+='#';else if(chk)san+='+';}
-  G.moves.push({san,from,to,mover});
+  G.moves.push({san,from,to,mover,chaos:!!info.chaos});G.review=null;
   G.last={from,to};G.sel=null;G.dropType=null;G.hint=null;
   sound(res?'end':chk?'check':info.cap?'cap':'move');
   // character chatter
@@ -1154,7 +1245,8 @@ function showEnd(){
   else if(G.mode==='bot')extra=`<div class="muted" style="margin-bottom:12px">Unrated game</div>`;
   if(G.mode==='endgame')extra=`<div class="delta ${G.egOk?'up':'dn'}">${G.egOk?'✓ Drill complete!':'✗ Not solved this time'}</div>`;
   modal(`<h2>${title}</h2><p>${r.r}${r.w!==0&&G.mode==='local'?'':''}</p>${extra}
-    <div class="grid g2"><button class="btn" onclick="rematch()">${G.mode==='endgame'?'Try again':'Rematch'}</button><button class="btn sec" onclick="closeModal()">Review</button>
+    <button class="btn" style="margin-bottom:10px;background:linear-gradient(90deg,#1fc8b0,#2f7bff)" onclick="startReview()">⭐ Game Review: rate every move</button>
+    <div class="grid g2"><button class="btn sec" onclick="rematch()">${G.mode==='endgame'?'Try again':'Rematch'}</button><button class="btn sec" onclick="closeModal()">Review</button>
     <button class="btn sec" onclick="copyPGN()">Copy PGN</button><button class="btn sec" onclick="closeModal();go('home')">Home</button></div>`);
 }
 function rematch(){closeModal();const c=Object.assign({},G.cfg);
@@ -1171,7 +1263,7 @@ function flip(){G.flipped=!G.flipped;render();}
 function takeback(){
   if(!G||G.over||G.thinking||!G.moves.length)return;
   let n=G.mode==='local'?1:(isHuman(G.st.turn)?2:1);n=Math.min(n,G.moves.length);
-  for(let i=0;i<n;i++){G.moves.pop();G.states.pop();G.hist.pop();}
+  for(let i=0;i<n;i++){G.moves.pop();G.states.pop();G.hist.pop();}G.review=null;
   G.st=G.states[G.states.length-1];G.legal=legal(G.st);const lm=G.moves[G.moves.length-1];G.last=lm?{from:lm.from,to:lm.to}:null;
   G.sel=null;G.hint=null;G.view=null;
   if(G.mode==='bot'&&G.rated){G.rated=false;toast('Takeback used, so this game is now unrated');}
@@ -1205,6 +1297,7 @@ function doResign(){closeModal();const loser=G.mode==='local'?G.st.turn:G.human;
 function gameMenu(){
   modal(`<h2>${VMETA[G.v].i} ${VMETA[G.v].n}</h2><p style="text-align:left;font-size:14px;line-height:1.5">${VMETA[G.v].d}</p>
    ${G.eg?`<p style="text-align:left;font-size:14px"><b>Tip:</b> ${G.eg.tip}</p>`:''}
+   ${(G.over||G.mode==='local')&&G.moves.length?`<button class="btn" style="margin-bottom:10px" onclick="startReview()">⭐ Game Review</button>`:''}
    <div class="grid g2"><button class="btn sec" onclick="copyPGN()">Copy PGN</button><button class="btn sec" onclick="copyFEN()">Copy FEN</button>
    <button class="btn sec" onclick="closeModal();go('home')">Home</button><button class="btn" onclick="closeModal()">Close</button></div>`);
 }
@@ -1321,6 +1414,7 @@ function renderStats(){
    ${tile(S.captures,'Captures')}${tile(S.promos,'Promotions')}${tile(S.castles,'Castles')}${tile(S.timeouts,'Lost on time')}
    ${tile(S.resigns,'Resigned')}${tile(S.streak,'Win streak')}${tile(S.bestStreak,'Best streak')}${tile(S.bestWin||'–','Best bot beaten')}
    ${tile(S.moves,'Moves played')}${tile(S.longest,'Longest game')}${tile(S.egSolved+'/'+ENDGAMES.length,'Drills solved')}${tile(S.local,'Pass & Play')}</div>
+  ${S.review&&S.review.games?`<h3>Game Review</h3><div class="stats">${tile(Math.round(S.review.accSum/S.review.games*10)/10+'%','Avg accuracy')}${tile(S.review.brill,'Brilliant moves')}${tile(S.review.blund,'Blunders')}${tile(S.review.games,'Games reviewed')}</div>`:''}
   ${S.bots&&Object.keys(S.bots).length?`<h3>Vs characters</h3><div class="card" style="padding:6px 12px"><table><tr><th>Bot</th><th>W</th><th>L</th><th>D</th></tr>${PERSONAS.filter(p=>S.bots[p.id]).map(p=>`<tr><td>${p.avatar} ${p.name}</td><td>${S.bots[p.id].w}</td><td>${S.bots[p.id].l}</td><td>${S.bots[p.id].d}</td></tr>`).join('')}</table></div>`:''}
   ${vr?`<h3>By variant</h3><div class="card" style="padding:6px 12px"><table><tr><th>Variant</th><th>G</th><th>W</th><th>L</th><th>D</th><th>Win</th></tr>${vr}</table></div>`:''}
   <h3>Recent games</h3>
@@ -1336,6 +1430,7 @@ function renderRules(){$('#rulesBody').innerHTML=Object.values(VMETA).map(m=>`<d
    <div class="card rule"><b>🤖 About GPT</b><p>GPT plays like the famous "ChatGPT plays chess" memes: it spawns pawns, teleports pieces, brings its queen back and sometimes just takes your king. You can't do any of that. GPT games start unrated, but you can turn Rated on before you start.</p></div>
    <div class="card rule"><b>🐟 Stockfish</b><p>The Stockfish bot, hints and the Board Editor's best move use the real Stockfish 18 engine (Stockfish.js), free software under the GNU GPL v3. Source: github.com/official-stockfish/Stockfish and github.com/nmrugg/stockfish.js. Stockfish only plays Standard and Chess960; in other variants those bots use RamBot.</p></div>
    <div class="card rule"><b>⏱️ Clock</b><p>"3+2" means 3 minutes each, plus 2 seconds added after every move. Run out of time and you lose. Your clock starts after your first move.</p></div>
+   <div class="card rule"><b>⭐ Game Review</b><p>After a game, tap Game Review and RamBot grades every move: Brilliant (a strong sacrifice), Excellent, Good, OK, Mistake, Bad or Blunder, based on how much each move changed your winning chances. You also get an accuracy score for each player and the best move you missed.</p></div>
    <div class="card rule"><b>⚡ Speed</b><p>10 seconds each to start, plus 1 second back after every move. Think fast!</p></div>`;}
 function renderSettings(){
   const th=[['blue','RamPace Blue','#dbe6ff','#4a72c4'],['wood','Classic Wood','#f0d9b5','#b58863'],['green','Tournament','#eeeed2','#769656'],['purple','Royal','#e7defa','#7d5fb5'],['slate','Slate','#cfd6df','#5d6b7c']];

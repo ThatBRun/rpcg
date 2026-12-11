@@ -1,7 +1,7 @@
 /* BM27 v2.4.0 — Mode Save Slots + Mode Identity */
 (()=>{'use strict';
 const $=id=>document.getElementById(id), eq=(a,b)=>String(a)===String(b);
-const MAX=5, MODES={season:{title:'SEASON MODE',sub:'Take control of a program and play the complete BM27 season.',accent:'season'},dynasty:{title:'DYNASTY MODE',sub:'Build your coaching career, program legacy, and long-term dynasty.',accent:'dynasty'},myschool:{title:'MY SCHOOL',sub:'Create your school, shape the roster, and build a new powerhouse.',accent:'myschool'}};
+const MAX=5, MODES={season:{title:'SEASON MODE',sub:'Take control of a program and play the complete BM27 season.',accent:'season'},dynasty:{title:'DYNASTY MODE',sub:'Create a player at a real Missouri school and chase a college scholarship, grades 9–12.',accent:'dynasty'},myschool:{title:'MY SCHOOL',sub:'Create your school, shape the roster, and build a new powerhouse.',accent:'myschool'}};
 let selectedMode='season';
 function modeOf(s){return ['season','dynasty','myschool'].includes(s?.gameMode)?s.gameMode:'season'}
 function allSaves(){return (typeof saves!=='undefined'&&Array.isArray(saves))?saves:[]}
