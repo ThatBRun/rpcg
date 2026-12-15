@@ -63,6 +63,21 @@ h2 small{font:500 13px Barlow,sans-serif;color:var(--mute)}
 .lg{width:24px;height:24px;object-fit:contain;flex:none;margin-right:8px;vertical-align:middle}
 .gt .nm{display:flex;align-items:center}
 .av .lgA{width:36px;height:36px;object-fit:contain}
+.poll{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:14px 0}
+.phead{padding:14px 16px 12px;background:linear-gradient(135deg,#ff6a00,#ffc400);color:#0b0b0c}
+.phead span{display:block;font:700 12px Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
+.phead b{display:block;font:800 30px/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.phead.big b{font-size:32px}
+.phead small{display:block;font:600 13px Barlow,sans-serif;margin-top:4px;opacity:.8}
+.prow{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);cursor:pointer}
+.prow:nth-child(odd){background:rgba(255,255,255,.02)}
+.prow .pn{font:800 26px/1 "Barlow Condensed",sans-serif;width:34px;text-align:center;color:var(--ink)}
+.prow.top .pn{color:var(--yel);font-size:32px}
+.prow .pl .lgR{width:34px;height:34px;object-fit:contain;display:block}
+.prow .tm{flex:1;min-width:0}.prow .tm b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prow .tm span{font-size:13px;color:var(--mute)}
+.prow .pr{text-align:right;min-width:52px}.prow .pr small{display:block;font:600 11px Barlow,sans-serif;color:var(--mute);margin-top:3px}
+.mv{font:700 13px "Barlow Condensed",sans-serif}.mv.up{color:#4ade80}.mv.dn{color:#f87171}.mv.eq{color:var(--mute)}.mv.nw{color:var(--yel)}
+.orv{padding:12px 16px;border-top:1px solid var(--line);font-size:13px;color:var(--mute);line-height:1.5}.orv b{color:var(--ink)}
 .ladder .lgR{width:30px;height:30px;object-fit:contain;flex:none}
 .th .lgT{width:64px;height:64px;object-fit:contain;float:left;margin:6px 12px 0 0}
 .rk{display:inline-grid;place-items:center;min-width:24px;height:20px;padding:0 5px;border-radius:6px;background:var(--card2);font:700 12px "Barlow Condensed",sans-serif;color:var(--yel);margin-right:2px}
@@ -197,7 +212,7 @@ const ICONS={
 const TABS=[['scores','Scores'],['following','Following'],['rankings','Rankings'],['brackets','Brackets'],['teams','Teams']];
 const LS='ranky-v1';
 let saved={};try{saved=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
-const st={tab:saved.tab||'scores',sport:saved.sport||null,follow:saved.follow||{},day:null,cls:'All',q:'',bmode:'post',bk:null};
+const st={pview:'top',tab:saved.tab||'scores',sport:saved.sport||null,follow:saved.follow||{},day:null,cls:'All',q:'',bmode:'post',bk:null};
 try{st.me=localStorage.getItem('ranky-me')||''}catch(e){st.me=''}
 try{const d=JSON.parse(localStorage.getItem('ranky-day')||'null');if(d&&Date.now()-d.at<12*3600e3&&d.sport===st.sport)st.day=d.day}catch(e){}
 const keepDay=()=>{try{localStorage.setItem('ranky-day',JSON.stringify({sport:st.sport,day:st.day,at:Date.now()}))}catch(e){}};
@@ -214,7 +229,7 @@ function ago(iso){const m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)re
 const SPORT={};let LOGOS={};
 const logo=(s,cls='lg')=>s&&LOGOS[s]?`<img class="${cls}" src="logos/${encodeURIComponent(s)}.png" alt="" loading="lazy" onerror="this.remove()">`:'';
 async function getJSON(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
-const BUILD='2026-12-06f';
+const BUILD='2026-12-14a';
 // if a newer Ranky has been published, reload once so phones don't keep an old saved copy
 async function checkVersion(){try{const v=await getJSON('version.json');if(v&&v.v&&v.v!==BUILD&&!sessionStorage.getItem('ranky-reloaded-'+v.v)){sessionStorage.setItem('ranky-reloaded-'+v.v,'1');location.replace(location.pathname+'?v='+encodeURIComponent(v.v))}}catch(e){}}
 async function load(){
@@ -240,7 +255,16 @@ async function loadSport(k){
 }
 const sp=()=>DATA?.split?SPORT[st.sport]:DATA?.sports?.[st.sport];
 const teamOf=s=>sp()?.teams?.[s];
-const rankOf=s=>sp()?.rankings?.find(r=>r.s==s);
+// Ranky Poll: power rating blended with record; teams need 2+ games to be ranked
+const POLLC=new WeakMap();
+function pollList(S=sp()){
+  if(!S)return[];if(POLLC.has(S))return POLLC.get(S);
+  const out=(S.rankings||[]).filter(r=>r.gp>0).map(r=>{const gp=r.gp,wp=(r.w+(r.t||0)/2)/gp,rel=gp/(gp+2.5);
+    return{...r,score:r.pts*(.55+.45*rel)+14*(wp-.5)*rel,elig:gp>=2}}).sort((a,b)=>(b.elig-a.elig)||(b.score-a.score));
+  out.forEach((r,i)=>r.rank=r.elig?i+1:null);
+  POLLC.set(S,out);return out;
+}
+const rankOf=s=>pollList().find(r=>r.s==s);
 const isF=s=>!!st.follow[st.sport+':'+s];
 
 /* ---------- community: fan-added games, scores and brackets ---------- */
@@ -318,7 +342,7 @@ function render(){
 
 function gameCard(g){
   const fol=isF(g.home.s)||isF(g.away.s);
-  const line=(x,o)=>{const w=g.final&&x.score>o.score,l=g.final&&x.score<o.score,r=x.s&&rankOf(x.s);
+  const line=(x,o)=>{const w=g.final&&x.score>o.score,l=g.final&&x.score<o.score,r0=x.s&&rankOf(x.s),r=r0&&r0.rank&&r0.rank<=25?r0:null;
     return `<div class="gt ${w?'w':l?'l':''}" ${x.s&&teamOf(x.s)?`data-team="${x.s}"`:''}><div class="nm">${r?`<span class="rk">${r.rank}</span>`:''}${logo(x.s)}${esc(x.name)}${isF(x.s)?' <span style="color:var(--yel)">★</span>':''}</div><div class="sc">${g.final?x.score:''}</div></div>`};
   return `<div class="game ${fol?'fol':''}">${line(g.away,g.home)}${line(g.home,g.away)}
   <div class="gmeta"><span>${g.final?'<span class="fin">FINAL</span>':esc(g.time||'TBD')}${g.fan?`<span class="tag">${g.fan==='score'?'FAN SCORE':'FAN ADDED'}</span>`:''}${g.src&&/^https:\/\//i.test(g.src)?` <a class="addsc" href="${esc(g.src)}" target="_blank" rel="noopener">See post</a>`:''}</span><span>${!g.final&&g.date<=today()?`<button class="addsc" data-addscore="${esc(JSON.stringify({d:g.date,a:g.away.name,as:g.away.s,h:g.home.name,hs:g.home.s,t:g.time||'',l:g.location||'',e:g.event||''}))}">+ Add score</button>`:g.location?esc(g.location):g.neutral?'':'at '+esc(g.home.name)}</span></div>${g.event?`<div class="ev">${esc(g.event)}</div>`:''}</div>`;
@@ -431,19 +455,44 @@ function conferencesView(){
 }
 function rankings(){
   const view=st.rview||'power';
-  const top=`<div class="seg">${[['power','Power rankings'],['dist','District standings'],['conf','Conference standings']].map(([k,l])=>`<button class="${k===view?'on':''}" data-rview="${k}">${l}</button>`).join('')}</div>`;
+  const top=`<div class="seg">${[['power','Rankings'],['dist','District standings'],['conf','Conference standings']].map(([k,l])=>`<button class="${k===view?'on':''}" data-rview="${k}">${l}</button>`).join('')}</div>`;
   if(view==='dist')return top+districtsView();
   if(view==='conf')return top+conferencesView();
   return top+powerView();
 }
+// movement vs the last day this phone saw the rankings
+function moves(key,list){
+  const K='ranky-poll',today=new Date().toISOString().slice(0,10);let all={};try{all=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+  let m=all[key];const now={};list.forEach((r,i)=>now[r.s]=i+1);
+  if(!m||m.date!==today){m={date:today,prev:m?.ranks||null,ranks:now};all[key]=m;try{localStorage.setItem(K,JSON.stringify(all))}catch(e){}}
+  else{m.ranks=now;try{localStorage.setItem(K,JSON.stringify(all))}catch(e){}}
+  return s=>{if(!m.prev)return '';const p=m.prev[s],c=now[s];if(!p)return '<span class="mv nw">NEW</span>';if(p===c)return '<span class="mv eq">—</span>';return p>c?`<span class="mv up">▲${p-c}</span>`:`<span class="mv dn">▼${c-p}</span>`};
+}
+function pollRow(r,i,mv,big){const t=teamOf(r.s);
+  return `<div class="prow${big&&i<3?' top':''}" data-team="${r.s}"><div class="pn">${i+1}</div><div class="pl">${logo(r.s,'lgR')}</div>
+  <div class="tm"><b>${esc(t?.name)}${isF(r.s)?' <span style="color:var(--yel)">★</span>':''}</b><span>${recOf(r.s,r)} · Class ${esc(t?.cls??'?')}</span></div>
+  <div class="pr">${mv(r.s)}<small>${r.pts>0?'+':''}${r.pts.toFixed(1)}</small></div></div>`}
 function powerView(){
-  const S=sp();const classes=['All',...[...new Set(Object.values(S.teams).map(t=>t.cls).filter(Boolean))].sort()];
-  if(!classes.includes(st.cls))st.cls='All';
-  const rows=(S.rankings||[]).filter(r=>r.gp>0&&(st.cls==='All'||teamOf(r.s)?.cls===st.cls));
-  return `<div class="seg">${classes.map(c=>`<button class="${c===st.cls?'on':''}" data-cls="${esc(c)}">${c==='All'?'All classes':'Class '+esc(c)}</button>`).join('')}</div>
-  <h2>Ranky ${esc(S.name)} rankings<small>${rows.length} teams</small></h2>
-  ${rows.length?`<div class="ladder">${rows.map((r,i)=>{const t=teamOf(r.s);return `<div class="row" data-team="${r.s}"><div class="pos">${i+1}</div>${logo(r.s,'lgR')}<div class="tm"><b>${esc(t?.name)}${isF(r.s)?' <span style="color:var(--yel)">★</span>':''}</b><span>${recOf(r.s,r)} · Class ${esc(t?.cls??'?')} Dist ${esc(t?.dist??'?')}</span></div><div class="pts">${r.pts>0?'+':''}${r.pts.toFixed(1)}<small>rating</small></div></div>`}).join('')}</div>
-  <p class="note" style="padding:12px 4px 0">Ranky Power Rating: every game counts by how much a team won or lost by (blowouts are capped and winning adds a bonus), adjusted for how good its opponents are and for home court. Each class starts from its own average, learned from games between classes, so teams with only a game or two lean on their class until more results come in. The rating is about how many points better than an average team it is. Early in the season, last season's results (from MSHSAA's season records) count like a few games, so proven teams don't start from zero.</p>`:'<div class="empty"><b>No results yet</b>Rankings start after the first scores come in.</div>'}`;
+  const S=sp(),P=pollList(S).filter(r=>r.elig);
+  const v=st.pview||'top';
+  const seg=`<div class="seg">${[['top','Missouri Top 25'],['class','Class Top 10'],['all','All teams']].map(([k,l])=>`<button class="${k===v?'on':''}" data-pview="${k}">${l}</button>`).join('')}</div>`;
+  if(!P.length)return seg+'<div class="empty"><b>No rankings yet</b>Teams are ranked once they have played two games.</div>';
+  const wk=new Date(DATA?.updated||Date.now()).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'});
+  const note=`<p class="note" style="padding:12px 4px 0">The Ranky Poll ranks teams by the Ranky Power Rating (scoring margin against the schedule they've played, adjusted for opponents and home court) blended with their record, so winning matters as much as winning big. Teams need two games to be ranked, and early-season teams lean on last season and their class until more results come in. Arrows show movement since the last day you checked. The small number is each team's power rating.</p>`;
+  if(v==='class'){
+    const classes=[...new Set(P.map(r=>teamOf(r.s)?.cls).filter(Boolean))].sort((a,b)=>String(b).localeCompare(String(a),undefined,{numeric:true}));
+    return seg+classes.map(c=>{const L=P.filter(r=>teamOf(r.s)?.cls===c).slice(0,10),mv=moves(st.sport+':c'+c,L);
+      return `<div class="poll"><div class="phead"><span>Class ${esc(c)}</span><b>Top 10</b><small>${esc(S.name)} · ${esc(wk)}</small></div>${L.map((r,i)=>pollRow(r,i,mv)).join('')}</div>`}).join('')+note;
+  }
+  if(v==='all'){
+    const classes=['All',...[...new Set(P.map(r=>teamOf(r.s)?.cls).filter(Boolean))].sort()];if(!classes.includes(st.cls))st.cls='All';
+    const L=P.filter(r=>st.cls==='All'||teamOf(r.s)?.cls===st.cls);
+    return seg+`<div class="seg">${classes.map(c=>`<button class="${c===st.cls?'on':''}" data-cls="${esc(c)}">${c==='All'?'All classes':'Class '+esc(c)}</button>`).join('')}</div>
+    <div class="poll">${L.map((r,i)=>pollRow(r,i,()=>'')).join('')}</div>`+note;
+  }
+  const L=P.slice(0,25),mv=moves(st.sport+':top',L),others=P.slice(25,35);
+  return seg+`<div class="poll"><div class="phead big"><span>Ranky Poll</span><b>Missouri Top 25</b><small>${esc(S.name)} · Week of ${esc(wk)}</small></div>${L.map((r,i)=>pollRow(r,i,mv,true)).join('')}
+  ${others.length?`<div class="orv"><b>Also receiving votes:</b> ${others.map(r=>`${esc(teamOf(r.s)?.name)} ${recOf(r.s,r)}`).join(', ')}</div>`:''}</div>`+note;
 }
 function postseason(){
   const gs=allGames().filter(g=>g.event&&POST.test(g.event));
@@ -596,6 +645,8 @@ function bind(){
   document.querySelectorAll('[data-goday]').forEach(b=>b.onclick=()=>{st.day=b.dataset.goday;keepDay();render();window.scrollTo(0,0)});
   document.querySelectorAll('[data-delmine]').forEach(b=>b.onclick=async()=>{const d=localDB();d.reports=d.reports.filter(r=>String(r.id)!==b.dataset.delmine);saveLocal(d);COMM.loaded[st.sport]=false;await loadCommunity(st.sport,true);render()});
   document.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{st.cls=b.dataset.cls;render()});
+  document.querySelectorAll('[data-pview]').forEach(b=>b.onclick=()=>{st.pview=b.dataset.pview;render();window.scrollTo(0,0)});
+  document.querySelectorAll('.prow[data-team]').forEach(e=>e.onclick=()=>openTeam(e.dataset.team));
   document.querySelectorAll('[data-rview]').forEach(b=>b.onclick=()=>{st.rview=b.dataset.rview;st.editConf=null;render()});
   document.querySelectorAll('[data-dcls]').forEach(b=>b.onclick=()=>{st.dcls=b.dataset.dcls;render()});
   document.querySelectorAll('.stand tr[data-team]').forEach(e=>e.onclick=()=>openTeam(e.dataset.team));
