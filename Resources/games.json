@@ -3,6 +3,25 @@
   "tagline": "Every RamPaceCorp game, in one place.",
   "games": [
     {
+      "id": "untitled",
+      "title": "Untitled",
+      "shortName": "Untitled",
+      "subtitle": "A game about stealing things",
+      "description": "A first-person heist game. Climb, slide and wall jump your way in, stay out of the flashlights, crack the vault, then run for it before the police seal the exits. Eight heists: a museum tutorial, then the Diamond District, First City Bank, Dockside, a moving freight train, Skyline Tower, Blackout Labs and the Golden Crown casino. Dodge guards, cameras and lasers, find keycards, cut the power and grab every bit of loot for three stars. Touch controls, or connect a controller.",
+      "genre": "Stealth",
+      "version": "1.0",
+      "launch": "web",
+      "url": "games/untitled/index.html",
+      "iconURL": "icons/untitled.png",
+      "colors": [
+        "#1FD67E",
+        "#0A1024"
+      ],
+      "featured": true,
+      "landscape": true,
+      "updated": "Dec 2026"
+    },
+    {
       "id": "bm27",
       "title": "MSHSAA Basketball Manager 27",
       "shortName": "BM27",

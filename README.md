@@ -19,6 +19,7 @@ copy every time it opens, so adding or updating a game never needs an app rebuil
 | VBL Volleyball League | `docs/games/vbl/` |
 | RamPace Chess | `docs/games/rampace-chess/` |
 | Orbit Hop | `docs/games/orbit-hop/` |
+| Untitled | `docs/games/untitled/` |
 
 ---
 
