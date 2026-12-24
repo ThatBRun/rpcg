@@ -3,10 +3,14 @@ UNTITLED ON XBOX
 A) XBOX APP ON A WINDOWS PC OR HANDHELD
    Xbox app > My Library > + > Browse > Untitled.exe. That's it.
 
-B) ANY XBOX CONSOLE, NOTHING TO INSTALL
-   Open Microsoft Edge on the Xbox and go to  thatbrun.github.io/rpcg/u
-   If the controller moves a mouse pointer, hold the Menu button for a second to give the game the controller.
-   Add it to Edge's favorites so it's one press next time.
+B) ANY XBOX CONSOLE, NOTHING TO INSTALL (start here on a Series S)
+   1. On the Xbox: My games & apps > See all > Apps > Microsoft Edge.
+   2. Go to   thatbrun.github.io/rpcg/u
+   3. Move the pointer onto Start and press A.
+   4. Hold the Menu button (three lines) until a small menu shows. Pick "Use game controls", press A, then press A once more.
+   Edge starts with the pointer every time, so step 4 is needed each time you open the game.
+   If the controller ever goes quiet, press the Xbox button twice.
+   In My games & apps, press Menu on Microsoft Edge and pick "Add to Home", so it's on your home screen.
 
 C) AN APP ON THE CONSOLE'S HOME SCREEN (free, but takes about half an hour once)
    You need an Xbox One or Series X|S, a PC on the same Wi-Fi and a free Microsoft developer account.

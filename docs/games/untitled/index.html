@@ -85,6 +85,12 @@ textarea{width:100%;height:84px;resize:none;border-radius:8px;border:1px solid v
 #menu.map{padding:max(var(--st),8px) max(var(--sr),10px) max(var(--sb),8px) max(var(--sl),10px);background:rgba(3,5,10,.86)}.mapw{width:100%;height:100%;display:grid;grid-template-columns:1fr 176px;gap:10px;min-height:0}#mapc{width:100%;height:100%;border-radius:10px;min-height:0;min-width:0;display:block}.mside{display:flex;flex-direction:column;gap:6px;min-height:0}.mside button{min-height:40px;font-size:18px;flex:none}.mside button.big{min-height:46px}.mside h2{font-size:28px;display:flex;justify-content:space-between;align-items:baseline}.mside h2 i{font-style:normal;font-size:17px;color:var(--or)}#mname{flex:1;min-height:0;overflow:hidden;font-size:16px;line-height:1.2;color:#c6cedb}#mname b{font-size:19px;color:var(--ink)}
 @container (max-height:400px){.pause .card{gap:7px;padding-top:12px;padding-bottom:12px}.pause .card button{min-height:42px}.pause .card button.big{min-height:46px}.side{gap:7px}.side .tag{margin-bottom:4px}.side h1{font-size:62px}}@container (max-height:400px){#menu.settings .card,.card.ctl{padding-top:8px;padding-bottom:9px;gap:6px}#menu.settings h2,.card.ctl h2{font-size:28px}.sets button.sm,.sets .pm{min-height:36px}}@container (max-height:380px){.job .card,.van .card{gap:7px;padding-top:10px;padding-bottom:10px}}
 #load{position:absolute;inset:0;background:#05070c;display:grid;place-content:center;text-align:center;gap:10px;opacity:0;pointer-events:none;transition:opacity .35s;padding:0 14%}#load.on{opacity:1;pointer-events:auto;transition:none}#lname{font-weight:700;font-size:44px;line-height:1}#ltip{color:var(--dim);font-size:19px}
+#xb{position:fixed;inset:0;z-index:50;display:none;text-align:center;background:radial-gradient(ellipse at 50% 38%,#122036,#05070c 72%);padding:4vh 6vw;font-size:min(3.9vh,2.5vw);line-height:1.35;cursor:auto}
+#xb.on{display:flex;align-items:center;justify-content:center}#xb>div{max-width:100%}#xb h1,#xb h2,#xb p{text-align:center}#xb h1{font-size:3em;margin:0 0 .1em;line-height:1}#xb h2{font-size:2em;margin:0}#xb p{margin:.5em auto;max-width:34em}#xb .s{color:var(--or);font-weight:700;margin:0}#xb .w{color:var(--or);font-weight:700}#xb .t{color:var(--dim)}
+#xb ol{text-align:left;display:inline-block;margin:.5em auto;padding-left:1.3em;font-size:1.2em}#xb li{margin:.55em 0;padding-left:.3em}#xb em{color:var(--dim);font-style:normal;font-size:.8em}#xb b{color:var(--or)}
+#xb kbd{display:inline-block;font:700 .9em/1 inherit;min-width:1.7em;padding:.35em .45em;border-radius:1.2em;background:#2a3346;color:#fff;border:1px solid rgba(255,255,255,.35);margin:0 .15em;text-align:center}#xb kbd.g0{background:#2f8f46}#xb kbd.m{animation:xbm 1.6s infinite}@keyframes xbm{50%{background:#d9680b;transform:scale(1.18)}}
+#xb button{display:block;margin:.8em auto 0;font:700 1em/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--ink);background:rgba(28,35,50,.94);border:1px solid var(--ln);border-radius:.4em;padding:.7em 1.2em;cursor:pointer}#xb .go{font-size:2.2em;background:#d9680b;padding:.75em 2.4em;border-color:transparent}#xb .go:hover{background:#f07a14;outline:4px solid #fff}#xb .sk{font-size:.75em;color:var(--dim);margin-top:1.4em}
+#xb small{position:absolute;left:0;right:0;bottom:2.5vh;color:#5d6880;font-size:.55em}
 </style>
 </head>
 <body>
@@ -105,6 +111,7 @@ textarea{width:100%;height:84px;resize:none;border-radius:8px;border:1px solid v
   <div id="cut"><div id="cbox"><b id="cname"></b><p id="ctext"></p></div><div id="cask"></div><button id="cskip">Skip</button></div><div id="menu"></div>
   <div id="load" class="on"><div id="lname">UNTITLED</div><div id="ltip">Loading</div></div>
 </div>
-<script src="game.js?v=4.0"></script>
+<script>addEventListener("error",function(e){var t=document.getElementById("ltip");if(!window.G&&t&&e.message)t.textContent="Couldn’t start: "+e.message});addEventListener("unhandledrejection",function(e){var t=document.getElementById("ltip");if(!window.G&&t)t.textContent="Couldn’t start: "+(e.reason&&e.reason.message||e.reason)})</script>
+<script src="game.js?v=4.1"></script>
 </body>
 </html>

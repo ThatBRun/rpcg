@@ -13,13 +13,18 @@ namespace Untitled
     {
         const string Home = "https://thatbrun.github.io/rpcg/games/untitled/";
         readonly DispatcherTimer pad = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
-        string last = ""; int quiet; bool ready, failed;
+        string last = ""; int quiet; bool ready, failed; WebView2 Web;
 
         public MainPage()
         {
             InitializeComponent();
-            Loaded += async (s, e) => { try { await Web.EnsureCoreWebView2Async(); } catch (Exception x) { Note.Text = "UNTITLED\n\nThis console couldn't start the game window. Update the Xbox, then try again.\n" + x.Message; Web.Visibility = Visibility.Collapsed; } };
-            Web.CoreWebView2Initialized += OnReady;
+            Loaded += async (s, e) =>
+            {
+                if (Web != null) return;
+                // made here, not in the xaml: on an Xbox a web view that was there from the start never gets the controller
+                Web = new WebView2 { Opacity = 0, UseSystemFocusVisuals = false, IsTabStop = false }; Web.CoreWebView2Initialized += OnReady; Root.Children.Add(Web);
+                try { await Web.EnsureCoreWebView2Async(); } catch (Exception x) { Note.Text = "UNTITLED\n\nThis console couldn't start the game window. Update the Xbox, then try again.\n" + x.Message; Web.Visibility = Visibility.Collapsed; }
+            };
             pad.Tick += (s, e) => Poll();
         }
 
@@ -29,10 +34,13 @@ namespace Untitled
             c.Settings.AreDefaultContextMenusEnabled = false; c.Settings.IsStatusBarEnabled = false; c.Settings.IsZoomControlEnabled = false; c.Settings.AreDevToolsEnabled = false;
             c.NewWindowRequested += (s, a) => a.Handled = true;
             c.NavigationStarting += (s, a) => { if (!a.Uri.StartsWith(Home)) a.Cancel = true; };
-            c.NavigationCompleted += (s, a) => { if (!a.IsSuccess && a.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return; failed = !a.IsSuccess; if (failed) { Web.Opacity = 0; Note.Text = "UNTITLED\n\nThe first time you play, this needs the internet.\nConnect, then press A to try again."; } else { Web.Opacity = 1; Web.Focus(FocusState.Programmatic); } };
+            c.NavigationCompleted += (s, a) => { if (!a.IsSuccess && a.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return; failed = !a.IsSuccess; if (failed) { Web.Opacity = 0; Note.Text = "UNTITLED\n\nThe first time you play, this needs the internet.\nConnect, then press A to try again."; } else { Web.Opacity = 1; Wake(); } };
             c.WebMessageReceived += (s, a) => Told(a.TryGetWebMessageAsString());
             ready = true; Go(); pad.Start();
         }
+
+        // the focus has to change to the web view after its browser exists, or the browser never hears about it
+        void Wake() { Web.IsTabStop = true; Focus(FocusState.Programmatic); Web.Focus(FocusState.Programmatic); }
 
         void Go() { failed = false; Web.CoreWebView2.Navigate(Home + "index.html?app=xbox&tv"); }
 

@@ -25,6 +25,8 @@ namespace Untitled
                 frame = new Frame();
                 Window.Current.Content = frame;
                 ApplicationView.GetForCurrentView().SetDesiredBoundsMode(ApplicationViewBoundsMode.UseCoreWindow);
+                // without this an Xbox shows everything twice as big, on a page half the size
+                ApplicationViewScaling.TrySetDisableLayoutScaling(true);
                 // B is a game button here. It must never close the app
                 SystemNavigationManager.GetForCurrentView().BackRequested += (s, a) => { a.Handled = true; };
             }
