@@ -1,0 +1,76 @@
+# Makes the Untitled app for an Xbox in Developer Mode and puts it on this repo's Releases page.
+# The app shows the same game as the phone app, so it never needs rebuilding when the game itself is updated.
+name: Untitled for Xbox
+
+on:
+  push:
+    branches: [main]
+    paths: ["Xbox/**", ".github/workflows/untitled-xbox.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build the app
+        shell: pwsh
+        working-directory: Xbox/console
+        run: |
+          $c = New-SelfSignedCertificate -Type Custom -Subject "CN=RamPaceCorp" -KeyUsage DigitalSignature -FriendlyName "Untitled" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3","2.5.29.19={text}")
+          Export-Certificate -Cert $c -FilePath key.cer | Out-Null
+          msbuild Untitled.csproj -restore -m -nologo -v:m -p:Configuration=Release -p:Platform=x64 -p:GenerateAppxPackageOnBuild=true -p:AppxBundle=Never -p:UapAppxPackageBuildMode=SideloadOnly -p:AppxPackageDir="$PWD\pkg\\" -p:AppxPackageSigningEnabled=true -p:PackageCertificateThumbprint=$($c.Thumbprint)
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem pkg -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize -Wrap
+
+      - name: Collect it
+        shell: pwsh
+        working-directory: Xbox/console
+        run: |
+          $z = "..\out\Untitled for Xbox"
+          mkdir "$z\2 Dependencies" -Force | Out-Null
+          Get-ChildItem pkg -Recurse -Include *.msix,*.appx | Where-Object { $_.FullName -notmatch "Dependencies" } | ForEach-Object { copy $_.FullName "$z\1 Untitled$($_.Extension)" }
+          Get-ChildItem pkg -Recurse -Include *.msix,*.appx | Where-Object { $_.FullName -match "Dependencies\\x64" } | ForEach-Object { copy $_.FullName "$z\2 Dependencies\" }
+          copy ..\READ-ME-FIRST.txt "$z\Read me first.txt"
+          # an Xbox refuses an app that asks for a newer part than the ones that come with it
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          function Manifest($f) { $a = [IO.Compression.ZipFile]::OpenRead($f); try { $r = [IO.StreamReader]::new($a.GetEntry("AppxManifest.xml").Open()); [xml]$r.ReadToEnd() } finally { $a.Dispose() } }
+          $have = @{}; Get-ChildItem "$z\2 Dependencies" | ForEach-Object { $i = (Manifest $_.FullName).Package.Identity; $have[$i.Name] = [version]$i.Version }
+          $bad = 0; foreach ($d in (Manifest (Get-ChildItem "$z\1 Untitled.*").FullName).Package.Dependencies.PackageDependency) { $h = $have[$d.Name]; "$($d.Name): needs $($d.MinVersion), has $h"; if (-not $h -or $h -lt [version]$d.MinVersion) { "::error::$($d.Name) is missing or too old"; $bad++ } }
+          if ($bad) { exit 1 }
+          Compress-Archive -Path $z -DestinationPath "..\out\Untitled-for-Xbox.zip" -Force
+
+      - name: Try it on this computer
+        continue-on-error: true
+        shell: pwsh
+        working-directory: Xbox
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Import-Certificate -FilePath console\key.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v AllowAllTrustedApps /d 1 | Out-Null
+          $d = Get-ChildItem "out\Untitled for Xbox\2 Dependencies" | ForEach-Object FullName
+          Add-AppxPackage -Path (Get-ChildItem "out\Untitled for Xbox\1 Untitled.*").FullName -DependencyPath $d 2>&1 | Tee-Object out\test.txt
+          $f = (Get-AppxPackage RamPaceCorp.Untitled).PackageFamilyName
+          "Installed: $f" | Tee-Object out\test.txt -Append
+          Start-Process "shell:AppsFolder\$f!App"
+          Start-Sleep 50
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $m.Save("$PWD\out\test.png")
+          Get-Process | Where-Object { $_.ProcessName -match "Untitled|webview" } | Select-Object ProcessName, Id, WorkingSet64 | Out-String | Tee-Object out\test.txt -Append
+
+      - name: Put it where it can be downloaded
+        shell: pwsh
+        working-directory: Xbox/out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view untitled-xbox 2>$null
+          if ($LASTEXITCODE) { gh release create untitled-xbox --latest=false --title "Untitled for Xbox" --notes "For an Xbox in Developer Mode. Unzip it and open Read me first." }
+          gh release upload untitled-xbox (@("Untitled-for-Xbox.zip", "test.txt", "test.png") | Where-Object { Test-Path $_ }) --clobber
