@@ -1,0 +1,96 @@
+# Builds the two Xbox versions of Untitled: Untitled.exe for the Xbox app's library on a PC, and an app package for an Xbox in Developer Mode.
+# Both load the same game as the phone app, so they never need rebuilding when the game itself is updated.
+name: Untitled for Xbox
+
+on:
+  push:
+    branches: [main]
+    paths: ["Xbox/**", ".github/workflows/untitled-xbox.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Visual Studio's tools
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object { if ($_ -match "^([^=]+)=(.*)$") { "$($matches[1])=$($matches[2])" } } | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Untitled.exe
+        continue-on-error: true
+        shell: pwsh
+        working-directory: Xbox/pc
+        run: |
+          mkdir ..\out -Force | Out-Null
+          nuget install Microsoft.Web.WebView2 -OutputDirectory pk -ExcludeVersion
+          rc /nologo app.rc
+          cl /nologo /std:c++17 /EHsc /O2 /MT /W3 /DUNICODE /D_UNICODE /I pk\Microsoft.Web.WebView2\build\native\include main.cpp app.res /Fe:Untitled.exe /link /SUBSYSTEM:WINDOWS /MANIFEST:NO /LIBPATH:pk\Microsoft.Web.WebView2\build\native\x64 WebView2LoaderStatic.lib user32.lib gdi32.lib shell32.lib ole32.lib oleaut32.lib advapi32.lib version.lib dwmapi.lib shlwapi.lib
+          copy Untitled.exe ..\out\Untitled.exe
+          Get-Item ..\out\Untitled.exe
+
+      - name: Xbox app package
+        shell: pwsh
+        working-directory: Xbox/console
+        run: |
+          $c = New-SelfSignedCertificate -Type Custom -Subject "CN=RamPaceCorp" -KeyUsage DigitalSignature -FriendlyName "Untitled" -CertStoreLocation "Cert:\CurrentUser\My" -NotAfter (Get-Date).AddYears(10) -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3","2.5.29.19={text}")
+          $p = ConvertTo-SecureString "untitled" -AsPlainText -Force
+          Export-PfxCertificate -Cert $c -FilePath key.pfx -Password $p | Out-Null
+          Export-Certificate -Cert $c -FilePath key.cer | Out-Null
+          msbuild Untitled.csproj /restore /m /v:m /p:Configuration=Release /p:Platform=x64 /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly /p:AppxPackageDir="$PWD/pkg/" /p:AppxPackageSigningEnabled=true /p:PackageCertificateKeyFile="$PWD\key.pfx" /p:PackageCertificatePassword=untitled
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem pkg -Recurse | Select-Object FullName, Length | Format-Table -AutoSize -Wrap
+          $z = "..\out\Untitled for Xbox"
+          mkdir $z -Force | Out-Null
+          Get-ChildItem pkg -Recurse -Include *.msix,*.appx | Where-Object { $_.FullName -notmatch "Dependencies" } | ForEach-Object { copy $_.FullName "$z\1 Untitled$($_.Extension)" }
+          mkdir "$z\2 Dependencies" -Force | Out-Null
+          Get-ChildItem pkg -Recurse -Include *.msix,*.appx | Where-Object { $_.FullName -match "Dependencies\\x64" } | ForEach-Object { copy $_.FullName "$z\2 Dependencies\" }
+          copy ..\READ-ME-FIRST.txt "$z\Read me first.txt"
+          Compress-Archive -Path $z -DestinationPath "..\out\Untitled-for-Xbox.zip" -Force
+
+      - name: Try them both
+        continue-on-error: true
+        shell: pwsh
+        working-directory: Xbox
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Snap($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($m); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $m.Save("$PWD\out\$n.png") }
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
+          $q = Start-Process "$PWD\out\Untitled.exe" -PassThru
+          Start-Sleep 45
+          Snap "test-pc"
+          "Still running: $(-not $q.HasExited)" | Tee-Object out\test.txt
+          try { (Invoke-WebRequest http://127.0.0.1:9222/json -UseBasicParsing).Content | Tee-Object out\test.txt -Append } catch { "no debugger: $_" | Tee-Object out\test.txt -Append }
+          Stop-Process $q -Force -ErrorAction SilentlyContinue
+          Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = ""
+          Import-Certificate -FilePath console\key.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v AllowAllTrustedApps /d 1 | Out-Null
+          $d = Get-ChildItem "out\Untitled for Xbox\2 Dependencies" | ForEach-Object FullName
+          $a = Get-ChildItem "out\Untitled for Xbox\1 Untitled.*" | ForEach-Object FullName
+          Add-AppxPackage -Path $a -DependencyPath $d 2>&1 | Tee-Object out\test.txt -Append
+          $f = (Get-AppxPackage RamPaceCorp.Untitled).PackageFamilyName
+          "Installed: $f" | Tee-Object out\test.txt -Append
+          Start-Process "shell:AppsFolder\$f!App"
+          Start-Sleep 50
+          Snap "test-console"
+          Get-Process | Where-Object { $_.ProcessName -match "Untitled|webview" } | Select-Object ProcessName, Id, WorkingSet64 | Out-String | Tee-Object out\test.txt -Append
+
+      - name: Put them where they can be downloaded
+        shell: pwsh
+        working-directory: Xbox/out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view untitled-xbox 2>$null
+          if ($LASTEXITCODE) { gh release create untitled-xbox --latest=false --title "Untitled for Xbox" --notes "Untitled.exe goes in the Xbox app's library on a PC. Untitled-for-Xbox.zip is for a console in Developer Mode." }
+          $l = @("Untitled.exe", "Untitled-for-Xbox.zip", "test.txt", "test-pc.png", "test-console.png") | Where-Object { Test-Path $_ }
+          gh release upload untitled-xbox $l --clobber

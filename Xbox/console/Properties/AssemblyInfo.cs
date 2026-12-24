@@ -1,0 +1,9 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+[assembly: AssemblyTitle("Untitled")]
+[assembly: AssemblyCompany("RamPaceCorp")]
+[assembly: AssemblyProduct("Untitled")]
+[assembly: AssemblyCopyright("RamPaceCorp")]
+[assembly: AssemblyVersion("4.0.0.0")]
+[assembly: AssemblyFileVersion("4.0.0.0")]
+[assembly: ComVisible(false)]

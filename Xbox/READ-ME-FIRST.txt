@@ -1,0 +1,34 @@
+UNTITLED ON XBOX
+
+A) XBOX APP ON A WINDOWS PC OR HANDHELD
+   Xbox app > My Library > + > Browse > Untitled.exe. That's it.
+
+B) ANY XBOX CONSOLE, NOTHING TO INSTALL
+   Open Microsoft Edge on the Xbox and go to  thatbrun.github.io/rpcg/u
+   If the controller moves a mouse pointer, hold the Menu button for a second to give the game the controller.
+   Add it to Edge's favorites so it's one press next time.
+
+C) AN APP ON THE CONSOLE'S HOME SCREEN (free, but takes about half an hour once)
+   You need an Xbox One or Series X|S, a PC on the same Wi-Fi and a free Microsoft developer account.
+   This package has not been tried on a real console yet.
+
+   First, build the package:
+   1. In this repo, move Xbox\untitled-xbox.yml into the folder .github\workflows, then commit and push.
+   2. Wait about ten minutes. Untitled-for-Xbox.zip shows up on the repo's Releases page. Unzip it.
+
+   Then put it on the Xbox:
+   1. Make the free developer account at https://storedeveloper.microsoft.com
+      Microsoft checks your ID and a selfie for this.
+   2. On the Xbox, get the app "Xbox Dev Mode" from the Store and open it. It shows a code.
+   3. On the PC, go to https://partner.microsoft.com/xboxconfig/devices and type in the code.
+   4. On the Xbox, choose "Switch and restart". It restarts into Developer Mode.
+      Your normal games are still there. They come back when you switch back.
+   5. In Dev Home on the Xbox, turn on Remote Access (Xbox Device Portal) and set a user name and password.
+   6. On the PC, open the address it shows, like https://192.168.1.20:11443
+      The browser warns you about the certificate. That's normal for this page. Continue.
+   7. Under "My games & apps" press Add. Pick "1 Untitled.msix". Press Next, add every file in "2 Dependencies", then Start.
+   8. Back in Dev Home, highlight Untitled, press the View button, choose View details and change App to Game. That gives it more memory.
+   9. Open Untitled. It needs the internet the first time.
+
+   The game updates by itself, so you only do this once.
+   To play normal games again, open Dev Home and choose "Leave developer mode".

@@ -1,0 +1,28 @@
+#include <windows.h>
+1 ICON "untitled.ico"
+1 RT_MANIFEST "app.manifest"
+1 VERSIONINFO
+FILEVERSION 4,0,0,0
+PRODUCTVERSION 4,0,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "RamPaceCorp"
+      VALUE "FileDescription", "Untitled"
+      VALUE "FileVersion", "4.0"
+      VALUE "InternalName", "Untitled"
+      VALUE "OriginalFilename", "Untitled.exe"
+      VALUE "ProductName", "Untitled"
+      VALUE "ProductVersion", "4.0"
+      VALUE "LegalCopyright", "RamPaceCorp"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
