@@ -3,6 +3,25 @@
   "tagline": "Every RamPaceCorp game, in one place.",
   "games": [
     {
+      "id": "last-flag-standing",
+      "title": "Last Flag Standing",
+      "shortName": "Last Flag",
+      "subtitle": "Win the World Cup, one save at a time",
+      "description": "Pick a country, guard your goal and be the last flag standing. World Cup mode has 48 teams in 12 groups, with live tables, a full knockout bracket and golden goals. Play the real 2026 groups or a fresh draw, and watch any other match live. In the 208-country cup, eight flags guard eight goals around one ring: concede once and you're out. Time your strikes, charge up rocket shots, pick upgrades and fill your trophy room. Quick match, two players on one keyboard, and autopilot too. Plays with touch, mouse, keyboard and controllers.",
+      "genre": "Sports",
+      "version": "1.0",
+      "launch": "web",
+      "url": "games/last-flag-standing/index.html",
+      "iconURL": "icons/last-flag-standing.png",
+      "colors": [
+        "#FFC629",
+        "#1D1235"
+      ],
+      "featured": true,
+      "landscape": false,
+      "updated": "Dec 2026"
+    },
+    {
       "id": "untitled",
       "title": "Untitled",
       "shortName": "Untitled",
