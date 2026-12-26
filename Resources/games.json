@@ -3,6 +3,25 @@
   "tagline": "Every RamPaceCorp game, in one place.",
   "games": [
     {
+      "id": "last-flag-summer-games",
+      "title": "Last Flag: Summer Games",
+      "shortName": "Summer Games",
+      "subtitle": "36 sports, 54 events, one ring",
+      "description": "Every sport of summer 2028 in one game: 36 sports and 54 events, from swimming, hurdles and judo to flag football, squash, cricket and surfing. Pick one of 206 countries and play for gold. Eight flags enter the ring and the worst one keeps getting knocked out, through a semi-final, a final and the podium. Win medals to train up, climb the medal table and make it to the closing ceremony. Watch rival semi-finals live, use autopilot, or jump into any event in Free Play. Plays with touch, mouse, keyboard and controllers.",
+      "genre": "Sports",
+      "version": "1.0",
+      "launch": "web",
+      "url": "games/last-flag-summer-games/index.html",
+      "iconURL": "icons/last-flag-summer-games.png",
+      "colors": [
+        "#FFC629",
+        "#D95F43"
+      ],
+      "featured": true,
+      "landscape": false,
+      "updated": "Dec 2026"
+    },
+    {
       "id": "last-flag-standing",
       "title": "Last Flag Standing",
       "shortName": "Last Flag",
