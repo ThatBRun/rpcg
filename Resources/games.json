@@ -3,6 +3,25 @@
   "tagline": "Every RamPaceCorp game, in one place.",
   "games": [
     {
+      "id": "you-were-there",
+      "title": "You Were There",
+      "shortName": "Were There",
+      "subtitle": "Solve the murder you slept through",
+      "description": "You're a detective, and you were a guest at the dinner where the host was killed. Your wine was drugged, your cufflink is in the dead man's hand, and the police can't reach the house until 6 in the morning. Walk through seven rooms of Harlow House, search for clues, question six suspects, break their alibis and win back your own memories of the blackout. Then name the killer, the weapon and the way in. All three change every case. Three difficulties, and your case saves by itself. Works with touch, mouse and keyboard.",
+      "genre": "Mystery",
+      "version": "1.0",
+      "launch": "web",
+      "url": "games/you-were-there/index.html",
+      "symbol": "magnifyingglass",
+      "colors": [
+        "#E2343F",
+        "#1A0D18"
+      ],
+      "featured": true,
+      "landscape": false,
+      "updated": "Dec 2026"
+    },
+    {
       "id": "last-flag-summer-games",
       "title": "Last Flag: Summer Games",
       "shortName": "Summer Games",
