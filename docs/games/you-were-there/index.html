@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>You Were There</title>
+<meta name="claude:search" content="You Were There is a murder mystery detective game. The player is a detective who was a guest at the dinner where the host was killed. They walk through seven illustrated manor rooms, search for clues, question six suspects, recover their own memories of the blackout and make an accusation before dawn. The killer, weapon and route change every case. Point-and-click whodunit in deep wine, teal and pink.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#1a0d18">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Alegreya+Sans:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--night:#1a0d18;--wine:#5c1730;--rose:#f6d9d5;--ink:#22101e;--red:#e2343f;--teal:#1f7a78;--dim:#c9a3a8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{margin:0;background:var(--night);color:var(--rose);font:17px/1.42 "Alegreya Sans",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+h1,h2,h3{font-family:Limelight,Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button,input{font:700 17px/1.2 "Alegreya Sans",system-ui,sans-serif;color:inherit}
+button{min-height:46px;padding:9px 14px;border:0;border-radius:6px;background:var(--wine);color:#fff;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px)}button:disabled{opacity:.4}
+button.go{background:var(--red)}button.pale{background:var(--rose);color:var(--ink)}
+:focus-visible{outline:3px solid #7fe0d6;outline-offset:2px}[hidden]{display:none!important}
+svg{display:block}.hs{cursor:pointer;outline:none}.hs:focus-visible .ring{stroke:#7fe0d6;stroke-width:7}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.hud{display:flex;align-items:center;gap:12px;padding:8px 14px}
+.hud h2{font-size:20px;flex:1}.hud .t{font:26px Limelight,Georgia,serif;font-variant-numeric:tabular-nums}
+#mute{min-width:46px;padding:6px 8px;font-size:15px;background:none;color:var(--dim)}
+.sus{display:flex;align-items:center;gap:10px;padding:0 14px 8px;font-size:15px;color:var(--dim)}
+.sus div{flex:1;height:8px;border-radius:4px;background:#3a1a2c;overflow:hidden}.sus i{display:block;height:100%;background:var(--red);transition:width .4s}
+#stage{flex:1;position:relative;overflow:hidden;min-height:0;display:flex;justify-content:center}
+#stage>svg{height:100%;width:100%;max-width:calc((100vh - 130px)*1.6)}
+.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px}
+.panel{position:absolute;left:0;right:0;bottom:0;margin:auto;max-width:760px;background:var(--rose);color:var(--ink);border-radius:14px 14px 0 0;padding:14px;max-height:88%;overflow:auto;animation:up .22s}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.say{display:grid;grid-template-columns:92px 1fr;gap:14px}.say svg{width:92px;height:104px;border-radius:8px;background:var(--wine)}
+.say h3{font-size:22px;margin-bottom:4px}.say p{margin:0;font-size:18px;font-weight:500;white-space:pre-line}
+.opts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}.opts button{text-align:left}.opts .w{grid-column:1/-1}
+.sheet{position:fixed;inset:0;background:var(--night);overflow:auto;padding:max(14px,env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));z-index:5}
+.sheet>div{max-width:860px;margin:auto}.sheet header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}.sheet h2{font-size:32px}.sheet h3{font-size:23px;margin:22px 0 8px}
+.ev{margin:0;padding:0;list-style:none;display:grid;gap:8px}.ev li{background:#321628;border-radius:8px;padding:10px 12px}.ev b{color:#fff}
+.sp{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.card{background:var(--rose);color:var(--ink);border-radius:10px;padding:12px;font-size:16px}.card.cleared{opacity:.6}.card.suspect{box-shadow:0 0 0 4px var(--red)}
+.card .top{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center}.card .top svg{width:64px;height:70px;background:var(--wine);border-radius:6px}.card h4{margin:0;font:21px Limelight,Georgia,serif}.card p{margin:7px 0 0}
+.mk{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:10px}.mk button{background:#e3bcb9;color:var(--ink)}.mk [aria-pressed=true]{background:var(--ink);color:#fff}
+.map{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.map button{min-height:92px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-size:15px;font-weight:500}.map b{font:20px Limelight,Georgia,serif}.map .on{outline:4px solid var(--rose)}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}.pick button{background:#321628;padding:8px;text-align:center;font-size:16px}.pick svg{width:100%;height:84px;margin-bottom:6px}.pick [aria-pressed=true]{background:var(--red)}
+#title{position:fixed;inset:0;z-index:6;background:var(--wine);overflow:auto}
+#title .art{position:absolute;inset:0;width:100%;height:100%}
+#title .box{position:relative;min-height:100%;display:flex;flex-direction:column;justify-content:flex-end;max-width:520px;margin:auto;padding:24px 18px calc(22px + env(safe-area-inset-bottom));gap:12px}
+#title h1{font-size:clamp(46px,14vw,68px);color:#fff;text-align:center;margin-bottom:auto;padding-top:max(3vh,env(safe-area-inset-top))}
+#title .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#title p{margin:0;text-align:center;text-wrap:balance}
+#title .row button{background:#2a1022}#title .row [aria-pressed=true]{background:var(--rose);color:var(--ink)}
+#nm{width:100%;min-height:48px;border:0;border-radius:6px;padding:10px 14px;background:var(--rose);color:var(--ink);user-select:text;-webkit-user-select:text}
+#who{display:grid;grid-template-columns:1fr auto auto;gap:8px}
+#dark{position:fixed;inset:0;background:#050206;z-index:8;display:grid;place-items:center;padding:24px;text-align:center}
+#dark>div{max-width:460px;display:grid;gap:14px}#dark h2{font-size:34px}#dark p{margin:0;font-size:20px}#dark.fl{animation:fl 2.6s}
+@keyframes fl{0%,8%,14%,100%{background:#050206}4%,11%{background:#8f7f9c}}
+.pulse{animation:pu 1.8s infinite ease-in-out;transform-box:fill-box;transform-origin:center}@keyframes pu{50%{transform:scale(1.35);opacity:.5}}
+.rain{animation:ra .5s linear infinite}@keyframes ra{to{transform:translate(-8px,40px)}}
+.sw{animation:sw 2s infinite ease-in-out;transform-origin:0 0}@keyframes sw{0%,100%{transform:rotate(7deg)}50%{transform:rotate(-7deg)}}
+.fire{animation:fi .5s infinite alternate;transform-box:fill-box;transform-origin:50% 100%}@keyframes fi{to{transform:scale(.88,1.12)}}
+.blink{animation:bl 4.4s infinite;transform-box:fill-box;transform-origin:center}@keyframes bl{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.walk .la{animation:lg .42s infinite alternate linear}.walk .lb{animation:lg .42s infinite alternate-reverse linear}@keyframes lg{from{transform:rotate(17deg)}to{transform:rotate(-17deg)}}.la,.lb{transform-origin:0 -92px}
+</style>
+<div id="app">
+ <div class="hud"><h2 id="rn"></h2><button id="mute" aria-label="Sound on or off">Sound on</button><span class="t" id="clk"></span></div>
+ <div class="sus"><span>They suspect you</span><div><i id="sb"></i></div><span id="sn"></span></div>
+ <div id="stage"></div>
+ <div class="nav"><button id="bm">Map</button><button id="bc">Casebook</button><button id="ba" class="go">Accuse</button></div>
+</div>
+<div id="sheet" class="sheet" hidden></div>
+<div id="title"><svg class="art" id="tart" preserveAspectRatio="xMidYMax slice" viewBox="0 0 600 1000" aria-hidden="true"></svg>
+ <div class="box"><h1>You Were There</h1>
+ <p id="rec"></p>
+ <button id="cont" class="pale" hidden>Continue your case</button>
+ <div id="who"><input id="nm" maxlength="16" aria-label="Detective name" placeholder="Detective name"><button id="cs" aria-label="Change skin tone">Skin</button><button id="cc" aria-label="Change coat colour">Coat</button></div>
+ <div class="row" id="df"></div><p id="dd"></p>
+ <button id="new" class="go">Start a new case</button></div></div>
+<div id="dark" hidden></div>
+<script src="people.js"></script>
+<script src="case.js"></script>
+<script src="rooms.js"></script>
+<script src="stage.js"></script>
+<script src="game.js"></script>
+</body></html>
