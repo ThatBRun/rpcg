@@ -63,6 +63,8 @@ h2 small{font:500 13px Barlow,sans-serif;color:var(--mute)}
 .lg{width:24px;height:24px;object-fit:contain;flex:none;margin-right:8px;vertical-align:middle}
 .gt .nm{display:flex;align-items:center}
 .av .lgA{width:36px;height:36px;object-fit:contain}
+.myb{display:flex;gap:4px}.myb button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:13px}.myb button:disabled{opacity:.3}
+.natl{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:var(--org);color:#0b0b0c;font:800 11px/16px "Barlow Condensed",sans-serif;letter-spacing:.05em;vertical-align:2px}
 .poll{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:14px 0}
 .phead{padding:14px 16px 12px;background:linear-gradient(135deg,#ff6a00,#ffc400);color:#0b0b0c}
 .phead span{display:block;font:700 12px Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
@@ -229,7 +231,7 @@ function ago(iso){const m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)re
 const SPORT={};let LOGOS={};
 const logo=(s,cls='lg')=>s&&LOGOS[s]?`<img class="${cls}" src="logos/${encodeURIComponent(s)}.png" alt="" loading="lazy" onerror="this.remove()">`:'';
 async function getJSON(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
-const BUILD='2026-12-14a';
+const BUILD='2026-12-31b';
 // if a newer Ranky has been published, reload once so phones don't keep an old saved copy
 async function checkVersion(){try{const v=await getJSON('version.json');if(v&&v.v&&v.v!==BUILD&&!sessionStorage.getItem('ranky-reloaded-'+v.v)){sessionStorage.setItem('ranky-reloaded-'+v.v,'1');location.replace(location.pathname+'?v='+encodeURIComponent(v.v))}}catch(e){}}
 async function load(){
@@ -238,6 +240,7 @@ async function load(){
     DATA=await getJSON('data/ranky.json');
     try{LOGOS=await getJSON('logos/index.json')}catch(e){LOGOS={}}
     if(!DEFCONF){try{DEFCONF=await getJSON('conferences.json')}catch(e){DEFCONF={conferences:[]}}}
+    if(!NATL){try{NATL=await getJSON('nationals.json')}catch(e){NATL={sports:{}}}}
     const keys=(DATA.order||Object.keys(DATA.sports||{})).filter(k=>DATA.sports?.[k]);
     if(!keys.includes(st.sport))st.sport=keys[0]||null;
     if(DATA.split){for(const k of Object.keys(SPORT))delete SPORT[k];if(st.sport)await loadSport(st.sport)}
@@ -256,11 +259,17 @@ async function loadSport(k){
 const sp=()=>DATA?.split?SPORT[st.sport]:DATA?.sports?.[st.sport];
 const teamOf=s=>sp()?.teams?.[s];
 // Ranky Poll: power rating blended with record; teams need 2+ games to be ranked
-const POLLC=new WeakMap();
+let POLLC=new WeakMap(),NATL=null;
+// nationally ranked teams: built-in list (nationals.json, entered by hand from MaxPreps) plus your own changes on this phone
+const NK='ranky-natl';
+const natMine=()=>{try{return JSON.parse(localStorage.getItem(NK)||'{}')}catch(e){return{}}};
+function isNat(s){const m=natMine()[st.sport]||{};if(String(s) in m)return !!m[s];return (NATL?.sports?.[st.sport]||[]).map(String).includes(String(s))}
+function setNat(s,v){const all=natMine();(all[st.sport]=all[st.sport]||{})[s]=v;try{localStorage.setItem(NK,JSON.stringify(all))}catch(e){}POLLC=new WeakMap()}
+const natTag=s=>isNat(s)?' <span class="natl">NATL</span>':'';
 function pollList(S=sp()){
   if(!S)return[];if(POLLC.has(S))return POLLC.get(S);
   const out=(S.rankings||[]).filter(r=>r.gp>0).map(r=>{const gp=r.gp,wp=(r.w+(r.t||0)/2)/gp,rel=gp/(gp+2.5);
-    return{...r,score:r.pts*(.55+.45*rel)+14*(wp-.5)*rel,elig:gp>=2}}).sort((a,b)=>(b.elig-a.elig)||(b.score-a.score));
+    return{...r,score:r.pts*(.55+.45*rel)+14*(wp-.5)*rel+(isNat(r.s)?1.5:0),elig:gp>=2}}).sort((a,b)=>(b.elig-a.elig)||(b.score-a.score));
   out.forEach((r,i)=>r.rank=r.elig?i+1:null);
   POLLC.set(S,out);return out;
 }
@@ -470,15 +479,48 @@ function moves(key,list){
 }
 function pollRow(r,i,mv,big){const t=teamOf(r.s);
   return `<div class="prow${big&&i<3?' top':''}" data-team="${r.s}"><div class="pn">${i+1}</div><div class="pl">${logo(r.s,'lgR')}</div>
-  <div class="tm"><b>${esc(t?.name)}${isF(r.s)?' <span style="color:var(--yel)">★</span>':''}</b><span>${recOf(r.s,r)} · Class ${esc(t?.cls??'?')}</span></div>
+  <div class="tm"><b>${esc(t?.name)}${isF(r.s)?' <span style="color:var(--yel)">★</span>':''}</b><span>${isNat(r.s)?'<span class="natl" style="margin:0 6px 0 0">NATL</span>':''}${recOf(r.s,r)} · Class ${esc(t?.cls??'?')}</span></div>
   <div class="pr">${mv(r.s)}<small>${r.pts>0?'+':''}${r.pts.toFixed(1)}</small></div></div>`}
+// My Top 25: your own hand-made ranking, saved on this phone
+const MK='ranky-mypoll';
+const myAll=()=>{try{return JSON.parse(localStorage.getItem(MK)||'{}')}catch(e){return{}}};
+const myGet=()=>myAll()[st.sport]||{list:[],at:null};
+function mySet(list){const a=myAll();a[st.sport]={list:list.slice(0,25),at:new Date().toISOString()};try{localStorage.setItem(MK,JSON.stringify(a))}catch(e){}}
+function myPollView(S,P,wk){
+  const m=myGet(),L=m.list.filter(s=>teamOf(s)),ed=!!st.myEdit;
+  const when=m.at?new Date(m.at).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'}):wk;
+  const row=(s,i)=>{const t=teamOf(s),r=rankOf(s)||{w:0,l:0,t:0},pr=r.rank;
+    return `<div class="prow${i<3?' top':''}" ${ed?'':`data-team="${s}"`}><div class="pn">${i+1}</div><div class="pl">${logo(s,'lgR')}</div>
+    <div class="tm"><b>${esc(t.name)}</b><span>${isNat(s)?'<span class="natl" style="margin:0 6px 0 0">NATL</span>':''}${recOf(s,r)} · Class ${esc(t.cls??'?')}</span></div>
+    ${ed?`<div class="myb"><button data-myup="${i}" aria-label="Move up" ${i?'':'disabled'}>▲</button><button data-mydn="${i}" aria-label="Move down" ${i<L.length-1?'':'disabled'}>▼</button><button data-myx="${i}" aria-label="Remove">✕</button></div>`
+      :`<div class="pr"><small>${pr?'Ranky #'+pr:'—'}</small></div>`}</div>`};
+  return `<div class="poll"><div class="phead big"><span>Your poll</span><b>My Top 25</b><small>${esc(S.name)} · ${ed?'Editing':'Updated '+esc(when)}</small></div>
+    ${L.length?L.map(row).join(''):`<div class="empty" style="padding:24px 16px"><b>Make your own Top 25</b>Rank the teams yourself. Start from scratch or copy the Ranky Poll and move teams around.</div>`}</div>
+    ${ed?`${L.length<25?`<button class="fbtn" id="myAdd">+ Add a team (${L.length}/25)</button>`:''}<button class="fbtn on" id="myDone" style="margin-top:8px">Done</button>`
+      :`<button class="fbtn" id="myEdit">${L.length?'Edit my Top 25':'Start my Top 25'}</button>`}
+    ${ed||!L.length?`<button class="fbtn on" id="myCopy" style="margin-top:8px">${L.length?'Replace with the Ranky Poll':'Copy the Ranky Poll to start'}</button>`:''}
+    ${ed&&L.length?'<button class="fbtn on" id="myClear" style="margin-top:8px">Clear my Top 25</button>':''}
+    <p class="note" style="padding:12px 4px 0">Your Top 25 is yours: Ranky never changes it. The small "Ranky #" shows where the Ranky Poll has each team. It's saved on this phone, separately for each sport.</p>`;
+}
+function bindMyPoll(){
+  const L=()=>myGet().list.slice(),r=()=>render();
+  const on=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
+  on('myEdit',()=>{st.myEdit=true;r()});on('myDone',()=>{st.myEdit=false;r()});
+  on('myCopy',()=>{if(myGet().list.length&&!confirm('Replace your Top 25 with the current Ranky Poll?'))return;mySet(pollList().filter(x=>x.elig).slice(0,25).map(x=>x.s));st.myEdit=true;r()});
+  on('myClear',()=>{if(confirm('Clear your whole Top 25?')){mySet([]);r()}});
+  on('myAdd',()=>pickSchool('Add a team to your Top 25',x=>{if(!x.s)return;const l=L().filter(s=>String(s)!==String(x.s));l.push(x.s);mySet(l);r()}));
+  document.querySelectorAll('[data-myup]').forEach(b=>b.onclick=()=>{const l=L(),i=+b.dataset.myup;[l[i-1],l[i]]=[l[i],l[i-1]];mySet(l);r()});
+  document.querySelectorAll('[data-mydn]').forEach(b=>b.onclick=()=>{const l=L(),i=+b.dataset.mydn;[l[i+1],l[i]]=[l[i],l[i+1]];mySet(l);r()});
+  document.querySelectorAll('[data-myx]').forEach(b=>b.onclick=()=>{const l=L();l.splice(+b.dataset.myx,1);mySet(l);r()});
+}
 function powerView(){
   const S=sp(),P=pollList(S).filter(r=>r.elig);
   const v=st.pview||'top';
-  const seg=`<div class="seg">${[['top','Missouri Top 25'],['class','Class Top 10'],['all','All teams']].map(([k,l])=>`<button class="${k===v?'on':''}" data-pview="${k}">${l}</button>`).join('')}</div>`;
+  const seg=`<div class="seg">${[['top','Missouri Top 25'],['mine','My Top 25'],['class','Class Top 10'],['all','All teams']].map(([k,l])=>`<button class="${k===v?'on':''}" data-pview="${k}">${l}</button>`).join('')}</div>`;
   if(!P.length)return seg+'<div class="empty"><b>No rankings yet</b>Teams are ranked once they have played two games.</div>';
   const wk=new Date(DATA?.updated||Date.now()).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'});
-  const note=`<p class="note" style="padding:12px 4px 0">The Ranky Poll ranks teams by the Ranky Power Rating (scoring margin against the schedule they've played, adjusted for opponents and home court) blended with their record, so winning matters as much as winning big. Teams need two games to be ranked, and early-season teams lean on last season and their class until more results come in. Arrows show movement since the last day you checked. The small number is each team's power rating.</p>`;
+  const note=`<p class="note" style="padding:12px 4px 0">The Ranky Poll ranks teams by the Ranky Power Rating (scoring margin against the schedule they've played, adjusted for opponents and home court) blended with their record, so winning matters as much as winning big. Teams need two games to be ranked, and early-season teams lean on last season and their class until more results come in. Teams tagged NATL are in the national rankings (entered by hand from MaxPreps; change one from its team page). It gives them a small bump, not an automatic spot at the top. Arrows show movement since the last day you checked. The small number is each team's power rating.</p>`;
+  if(v==='mine')return seg+myPollView(S,P,wk);
   if(v==='class'){
     const classes=[...new Set(P.map(r=>teamOf(r.s)?.cls).filter(Boolean))].sort((a,b)=>String(b).localeCompare(String(a),undefined,{numeric:true}));
     return seg+classes.map(c=>{const L=P.filter(r=>teamOf(r.s)?.cls===c).slice(0,10),mv=moves(st.sport+':c'+c,L);
@@ -561,10 +603,11 @@ function openTeam(s){
   const t=teamOf(s);if(!t)return;const r=rankOf(s)||{w:0,l:0,t:0,pf:0,pa:0,gp:0};
   const bg=document.createElement('div');bg.className='sheet-bg';
   const draw=()=>{bg.innerHTML=`<div class="sheet" role="dialog" aria-label="${esc(t.name)}"><div class="th"><button class="x" aria-label="Close">✕</button>
-    <div style="color:var(--org);font-weight:700;font-size:13px">${esc(sp().name)} · ${esc(t.year||'')}</div>${logo(s,'lgT')}<h3>${esc(t.name)}</h3>
+    <div style="color:var(--org);font-weight:700;font-size:13px">${esc(sp().name)} · ${esc(t.year||'')}</div>${logo(s,'lgT')}<h3>${esc(t.name)}${natTag(s)}</h3>
     <div class="sub">Class ${esc(t.cls??'?')} · District ${esc(t.dist??'?')}</div>
     <div class="stats"><div><b>${recOf(s,r)}</b><span>Record</span></div><div><b>${r.rank?'#'+r.rank:'—'}</b><span>Ranky</span></div><div><b>${r.gp?(r.pts>0?'+':'')+r.pts.toFixed(1):'—'}</b><span>Rating</span></div><div><b>${r.gp?Math.round((r.pf-r.pa)/r.gp):'—'}</b><span>Avg margin</span></div></div>
-    <button class="fbtn ${isF(s)?'on':''}" id="fb">${isF(s)?'★ Following':'☆ Follow'}</button></div>
+    <button class="fbtn ${isF(s)?'on':''}" id="fb">${isF(s)?'★ Following':'☆ Follow'}</button>
+    <button class="fbtn on" id="nb" style="margin-top:8px">${isNat(s)?'Remove from national rankings':'Mark as nationally ranked'}</button></div>
     <div class="sched"><h2 style="margin-left:0">Full schedule</h2>${teamGames(t).map(g=>`<div class="sg ${g.oppS&&teamOf(g.oppS)?'link':''}" ${g.oppS&&teamOf(g.oppS)?`data-open="${g.oppS}"`:''}>
       <div class="dt"><span>${fmtDay(g.date)}</span><b>${fmtMD(g.date)}</b></div>
       <div class="op"><b>${g.opp?(g.ha==='A'?'at ':'vs ')+esc(g.opp):esc(g.event||'Event')}${g.fan?'<span class="tag">FAN</span>':''}</b><span>${g.us==null?esc(g.time||'TBD'):''}${g.oppS&&rankOf(g.oppS)?(g.us==null?' · ':'')+'Ranked #'+rankOf(g.oppS).rank:''}</span></div>
@@ -572,6 +615,7 @@ function openTeam(s){
     <p class="note">Schedule and scores from MSHSAA's public team pages.${r.mshsaa!=null?` MSHSAA district points: ${esc(r.mshsaa)}.`:''}</p></div>`;
     bg.querySelector('.x').onclick=()=>bg.remove();
     bg.querySelector('#fb').onclick=()=>{toggle(s);draw();render()};
+    bg.querySelector('#nb').onclick=()=>{setNat(s,!isNat(s));draw();render()};
     bg.querySelectorAll('[data-open]').forEach(e=>e.onclick=()=>{bg.remove();openTeam(e.dataset.open)});
   };
   bg.addEventListener('click',e=>{if(e.target===bg)bg.remove()});
@@ -645,7 +689,8 @@ function bind(){
   document.querySelectorAll('[data-goday]').forEach(b=>b.onclick=()=>{st.day=b.dataset.goday;keepDay();render();window.scrollTo(0,0)});
   document.querySelectorAll('[data-delmine]').forEach(b=>b.onclick=async()=>{const d=localDB();d.reports=d.reports.filter(r=>String(r.id)!==b.dataset.delmine);saveLocal(d);COMM.loaded[st.sport]=false;await loadCommunity(st.sport,true);render()});
   document.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{st.cls=b.dataset.cls;render()});
-  document.querySelectorAll('[data-pview]').forEach(b=>b.onclick=()=>{st.pview=b.dataset.pview;render();window.scrollTo(0,0)});
+  document.querySelectorAll('[data-pview]').forEach(b=>b.onclick=()=>{st.pview=b.dataset.pview;st.myEdit=false;render();window.scrollTo(0,0)});
+  bindMyPoll();
   document.querySelectorAll('.prow[data-team]').forEach(e=>e.onclick=()=>openTeam(e.dataset.team));
   document.querySelectorAll('[data-rview]').forEach(b=>b.onclick=()=>{st.rview=b.dataset.rview;st.editConf=null;render()});
   document.querySelectorAll('[data-dcls]').forEach(b=>b.onclick=()=>{st.dcls=b.dataset.dcls;render()});
