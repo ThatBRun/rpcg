@@ -69,6 +69,7 @@ html,body{margin:0;height:100%;background:#05070c;overflow:hidden;color:var(--in
 #root:not(.playing) #msg,#root:not(.playing) #ask,#root:not(.playing) #way{visibility:hidden}
 #menu.board,#menu.gear,#menu.tapes{background:rgba(3,5,10,.7)}@container (max-height:380px){.gr{min-height:48px;padding:4px 8px 4px 10px}.grs{gap:5px 8px}}
 .brand{display:grid;justify-items:end;gap:1px}.brand small{font-size:13px;font-weight:500;opacity:.85}@container (max-height:380px){.settings .pm{min-height:38px}.settings .card{gap:7px;padding-top:10px;padding-bottom:10px}}
+#ride{position:absolute;left:calc(max(var(--sl),12px) + 46px);top:calc(max(var(--st),8px) + 62px + 100px*var(--u));display:none;align-items:center;gap:6px;background:rgba(5,7,12,.62);border:1px solid rgba(79,216,255,.55);border-radius:9px;padding:4px 10px;font-size:15px;font-weight:700;color:#d6f4ff}#ride.show{display:flex}#ride.on{background:#1f7d9a}.touch #ride{pointer-events:auto;padding:8px 12px}.touch #ridek{display:none}#root:not(.playing) #ride{visibility:hidden}
 #mini{position:absolute;left:calc(max(var(--sl),12px) + 46px);top:calc(max(var(--st),8px) + 54px);width:calc(100px*var(--u));height:calc(100px*var(--u));border-radius:50%;border:0;background:none;display:none;pointer-events:auto}#mini.on,#mini.lit{background:none}.city #mini{display:block}#wayd{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-weight:700;font-size:14px;color:var(--or)}.city #msg{top:calc(max(var(--st),6px) + 44px);max-width:52%}.city #obj{max-width:46cqw}
 #root:not(.playing) #wayd,#root:not(.playing) #mini{visibility:hidden}
 #bark{position:absolute;left:50%;bottom:calc(max(var(--sb),6px) + 8px);transform:translateX(-50%);font-size:17px;color:#ffe2c4;opacity:0;transition:opacity .18s;white-space:nowrap;max-width:46cqw;overflow:hidden;text-overflow:ellipsis}#bark.on{opacity:1}#bark b{color:#ff9a6a;margin-right:6px}
@@ -110,7 +111,7 @@ textarea{width:100%;height:84px;resize:none;border-radius:8px;border:1px solid v
 <div id="root">
   <canvas id="c"></canvas><div id="vig"></div><div id="warn"></div>
   <div id="pad">
-    <div id="hud"><div id="tl"><div id="obj"></div><div id="loot"></div></div><canvas id="mini" data-b="map"></canvas><div id="heat"><span id="heatt">Heat</span><div><i id="heatb"></i></div></div><div id="timer"></div><div id="msg"><b id="msgw"></b><span id="msgt"></span></div><div id="intro"><div id="title"></div><div id="brief"></div></div><div id="dot"></div><div id="way"></div><div id="wayd"></div><div id="saved">Saved</div><div id="bark"></div><div id="place"></div><div id="spd"><b id="spdv">0</b><i>mph</i><span id="spdn"></span><span id="spdx"></span><u><s id="spdt"></s></u></div><div id="gadb"><span id="gadk"></span><span id="gadi"></span><span id="gadn"></span><b id="gadc"></b></div><div id="ask"><kbd id="askk">E</kbd><span id="askt"></span><i id="hold"></i></div></div>
+    <div id="hud"><div id="tl"><div id="obj"></div><div id="loot"></div></div><canvas id="mini" data-b="map"></canvas><div id="heat"><span id="heatt">Heat</span><div><i id="heatb"></i></div></div><div id="timer"></div><div id="msg"><b id="msgw"></b><span id="msgt"></span></div><div id="intro"><div id="title"></div><div id="brief"></div></div><div id="dot"></div><div id="way"></div><div id="wayd"></div><div id="saved">Saved</div><div id="bark"></div><div id="place"></div><div id="spd"><b id="spdv">0</b><i>mph</i><span id="spdn"></span><span id="spdx"></span><u><s id="spdt"></s></u></div><div id="ride" data-b="ride"><kbd id="ridek"></kbd><span>Call a ride</span></div><div id="gadb"><span id="gadk"></span><span id="gadi"></span><span id="gadn"></span><b id="gadc"></b></div><div id="ask"><kbd id="askk">E</kbd><span id="askt"></span><i id="hold"></i></div></div>
     <div id="btns"><div id="stick"><div id="nub"></div></div>
       <div data-b="run" id="b-run"><svg viewBox="0 0 24 24"><path d="M5 5l7 7-7 7M12 5l7 7-7 7"/></svg><span>Run</span></div>
       <div data-b="crouch" id="b-crouch"><svg viewBox="0 0 24 24"><path d="M12 3v12M6 10l6 6 6-6M5 21h14"/></svg><span>Crouch</span></div>
@@ -125,6 +126,6 @@ textarea{width:100%;height:84px;resize:none;border-radius:8px;border:1px solid v
   <div id="load" class="on"><div id="lname">UNTITLED</div><div id="ltip">Loading</div></div>
 </div>
 <script>addEventListener("error",function(e){var t=document.getElementById("ltip");if(!window.G&&t&&e.message)t.textContent="Couldn’t start: "+e.message});addEventListener("unhandledrejection",function(e){var t=document.getElementById("ltip");if(!window.G&&t)t.textContent="Couldn’t start: "+(e.reason&&e.reason.message||e.reason)})</script>
-<script src="game.js?v=5.0"></script>
+<script src="game.js?v=5.1"></script>
 </body>
 </html>
