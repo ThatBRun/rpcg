@@ -1,8 +1,8 @@
 {
-"note": "Ranky zones, drawn by Brandon; each Missouri county (and St. Louis City) belongs to one zone",
+"note": "Ranky zones as Brandon named them on his map; each Missouri county (and St. Louis City) belongs to one zone",
 "zones": [
 {
-"name": "Northwest",
+"name": "Northeast",
 "counties": [
 "Atchison",
 "Nodaway",
@@ -23,7 +23,7 @@
 ]
 },
 {
-"name": "Northeast",
+"name": "Northwest",
 "counties": [
 "Putnam",
 "Schuyler",
@@ -94,7 +94,7 @@
 ]
 },
 {
-"name": "Southwest",
+"name": "Southeast",
 "counties": [
 "Vernon",
 "Cedar",
@@ -120,7 +120,7 @@
 ]
 },
 {
-"name": "Southeast",
+"name": "Southwest",
 "counties": [
 "Pulaski",
 "Phelps",
