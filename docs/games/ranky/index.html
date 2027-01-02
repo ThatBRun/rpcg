@@ -231,7 +231,7 @@ function ago(iso){const m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)re
 const SPORT={};let LOGOS={};
 const logo=(s,cls='lg')=>s&&LOGOS[s]?`<img class="${cls}" src="logos/${encodeURIComponent(s)}.png" alt="" loading="lazy" onerror="this.remove()">`:'';
 async function getJSON(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
-const BUILD='2027-01-01a';
+const BUILD='2027-01-01b';
 // if a newer Ranky has been published, reload once so phones don't keep an old saved copy
 async function checkVersion(){try{const v=await getJSON('version.json');if(v&&v.v&&v.v!==BUILD&&!sessionStorage.getItem('ranky-reloaded-'+v.v)){sessionStorage.setItem('ranky-reloaded-'+v.v,'1');location.replace(location.pathname+'?v='+encodeURIComponent(v.v))}}catch(e){}}
 async function load(){
@@ -467,17 +467,17 @@ function conferencesView(){
 // Zones: Brandon's seven regions of Missouri; a school's zone comes from its county (data/schools.json, read from MSHSAA)
 let ZONES=null,SCHOOLS=null;
 const normCounty=c=>String(c||'').toLowerCase().replace(/\./g,'').replace(/\s+county$/,'').replace(/\s+/g,' ').trim();
-function zoneOf(s){const c=normCounty(SCHOOLS?.[s]?.county);if(!c)return null;return (ZONES?.zones||[]).find(z=>z.counties.some(k=>normCounty(k)===c))?.name||null}
+function zoneOf(s){if(SCHOOLS?.[s]?.guess)return null;const c=normCounty(SCHOOLS?.[s]?.county);if(!c)return null;return (ZONES?.zones||[]).find(z=>z.counties.some(k=>normCounty(k)===c))?.name||null}
 function zonesView(){
   const S=sp(),P=pollList(S).filter(r=>r.elig),all=Object.keys(S.teams||{});
   const located=all.filter(s=>zoneOf(s)).length;
   const wk=new Date(DATA?.updated||Date.now()).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'});
-  if(!located)return `<div class="empty"><b>Zones are almost ready</b>Ranky is looking up where each school is from MSHSAA. This fills in over the next few hourly updates, then each zone gets its own Top 10.</div>`;
+  if(!located)return `<div class="empty"><b>Zones are almost ready</b>Ranky is checking where each school is on MSHSAA, about 180 schools per hourly update. Zones fill in as schools are confirmed.</div>`;
   const zs=(ZONES?.zones||[]);if(!zs.some(z=>z.name===st.zonePick))st.zonePick='';
   const pick=`<div class="form" style="padding:0 0 4px"><select id="znPick"><option value="">All zones (${zs.length})</option>${zs.map(z=>`<option ${z.name===st.zonePick?'selected':''}>${esc(z.name)}</option>`).join('')}</select></div>`;
   const cards=zs.filter(z=>!st.zonePick||z.name===st.zonePick).map(z=>{const L=P.filter(r=>zoneOf(r.s)===z.name).slice(0,10),mv=moves(st.sport+':z'+z.name,L);
     return `<div class="poll"><div class="phead"><span>${esc(z.name)} zone</span><b>Top 10</b><small>${esc(S.name)} · ${esc(wk)}</small></div>${L.length?L.map((r,i)=>pollRow(r,i,mv)).join(''):'<div class="empty" style="padding:18px 16px">No ranked teams here yet.</div>'}</div>`}).join('');
-  return pick+cards+`<p class="note" style="padding:12px 4px 0">Zones follow your map: each school goes in the zone its county is in (county from the school's MSHSAA page). Teams are ordered by the Ranky Poll, and need two games to be ranked. ${located<all.length?`${all.length-located} of ${all.length} schools are still being located and will show up after the next few updates.`:''}</p>`;
+  return pick+cards+`<p class="note" style="padding:12px 4px 0">Zones follow your map: each school goes in the zone its county is in (county from the school's MSHSAA page). Teams are ordered by the Ranky Poll, and need two games to be ranked. ${located<all.length?`${all.length-located} of ${all.length} schools are still being confirmed on MSHSAA and will show up after the next few updates.`:''}</p>`;
 }
 function rankings(){
   const view=st.rview||'power';
