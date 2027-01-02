@@ -29,7 +29,7 @@ for (const f of await readdir(join(ROOT, 'data'))) {
   if (!/^\d+\.json$/.test(f)) continue;
   try { for (const t of Object.values(JSON.parse(await readFile(join(ROOT, 'data', f), 'utf8')).teams || {})) ids.add(String(t.s)); } catch {}
 }
-const todo = [...ids].filter(s => !schools[s] || ((!schools[s].county || schools[s].guess) && (schools[s].tries || 0) < 3));
+const todo = [...ids].filter(s => !schools[s] || (schools[s].src !== 'mshsaa' && (schools[s].tries || 0) < 3));
 console.log(`${ids.size} schools, ${todo.length} still to locate`);
 
 const text = html => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ')
@@ -58,7 +58,7 @@ for (const s of todo) {
       'User-Agent': `Mozilla/5.0 (compatible; RankyBot/1.0; RamPaceCorp; ${CONFIG.contact || 'github.com/ThatBRun/rpcg'})`, 'Accept': 'text/html' }, signal: AbortSignal.timeout(20000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const info = parse(await res.text());
-    schools[s] = info.county ? info : { ...(schools[s] || {}), ...info, county: schools[s]?.county || null, tries: (schools[s]?.tries || 0) + 1 };
+    schools[s] = info.county ? { ...info, src: 'mshsaa' } : { ...(schools[s] || {}), ...info, county: schools[s]?.county || null, tries: (schools[s]?.tries || 0) + 1 };
     console.log(`  ${s}: ${info.city || '?'} · ${info.county || 'county not found'}`);
   } catch (e) {
     console.warn(`  ! ${s}: ${e.message}`);
