@@ -49,22 +49,24 @@ function parse(html) {
   return { county, city, board };
 }
 
-let n = 0;
+let n = 0, fails = 0;
 for (const s of todo) {
   if (n >= LIMIT || Date.now() > deadline) { console.log('Budget used; the rest wait for the next run.'); break; }
   n++;
   try {
     const res = await fetch(`https://www.mshsaa.org/MySchool/?s=${s}`, { headers: {
-      'User-Agent': `Mozilla/5.0 (compatible; RankyBot/1.0; RamPaceCorp; ${CONFIG.contact || 'github.com/ThatBRun/rpcg'})`, 'Accept': 'text/html' } });
+      'User-Agent': `Mozilla/5.0 (compatible; RankyBot/1.0; RamPaceCorp; ${CONFIG.contact || 'github.com/ThatBRun/rpcg'})`, 'Accept': 'text/html' }, signal: AbortSignal.timeout(20000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const info = parse(await res.text());
     schools[s] = info.county ? info : { ...info, tries: (schools[s]?.tries || 0) + 1 };
     console.log(`  ${s}: ${info.city || '?'} · ${info.county || 'county not found'}`);
   } catch (e) {
     console.warn(`  ! ${s}: ${e.message}`);
+    if (++fails >= 8) { console.log('MSHSAA school pages are not answering; trying again next run.'); break; }
     schools[s] = { ...(schools[s] || {}), tries: (schools[s]?.tries || 0) + 1 };
   }
   await sleep(DELAY_MS);
 }
-await writeFile(OUT, JSON.stringify({ updated: new Date().toISOString(), schools }));
+async function save() { await writeFile(OUT, JSON.stringify({ updated: new Date().toISOString(), schools })); }
+await save();
 console.log(`Saved ${Object.values(schools).filter(x => x.county).length} located schools.`);
