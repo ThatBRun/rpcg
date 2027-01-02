@@ -231,7 +231,7 @@ function ago(iso){const m=Math.round((Date.now()-new Date(iso))/60000);if(m<1)re
 const SPORT={};let LOGOS={};
 const logo=(s,cls='lg')=>s&&LOGOS[s]?`<img class="${cls}" src="logos/${encodeURIComponent(s)}.png" alt="" loading="lazy" onerror="this.remove()">`:'';
 async function getJSON(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
-const BUILD='2026-12-31b';
+const BUILD='2027-01-01a';
 // if a newer Ranky has been published, reload once so phones don't keep an old saved copy
 async function checkVersion(){try{const v=await getJSON('version.json');if(v&&v.v&&v.v!==BUILD&&!sessionStorage.getItem('ranky-reloaded-'+v.v)){sessionStorage.setItem('ranky-reloaded-'+v.v,'1');location.replace(location.pathname+'?v='+encodeURIComponent(v.v))}}catch(e){}}
 async function load(){
@@ -241,6 +241,8 @@ async function load(){
     try{LOGOS=await getJSON('logos/index.json')}catch(e){LOGOS={}}
     if(!DEFCONF){try{DEFCONF=await getJSON('conferences.json')}catch(e){DEFCONF={conferences:[]}}}
     if(!NATL){try{NATL=await getJSON('nationals.json')}catch(e){NATL={sports:{}}}}
+    if(!ZONES){try{ZONES=await getJSON('zones.json')}catch(e){ZONES={zones:[]}}}
+    try{SCHOOLS=(await getJSON('data/schools.json')).schools||{}}catch(e){SCHOOLS=SCHOOLS||{}}
     const keys=(DATA.order||Object.keys(DATA.sports||{})).filter(k=>DATA.sports?.[k]);
     if(!keys.includes(st.sport))st.sport=keys[0]||null;
     if(DATA.split){for(const k of Object.keys(SPORT))delete SPORT[k];if(st.sport)await loadSport(st.sport)}
@@ -462,9 +464,25 @@ function conferencesView(){
     <button class="fbtn" id="cfNew" style="margin-top:14px">+ New conference</button>
     <p class="note" style="padding:12px 4px 0">Conference record counts games between schools in the same conference. Built-in conferences come from MSHSAA Basketball Manager 27; St. Louis Suburban pools come from the Suburban Conference's 2026–28 alignment, which differs by sport. They may be out of date; tap Edit to fix one (your version is saved on this phone). Conferences with a team you follow are listed first.</p>`;
 }
+// Zones: Brandon's seven regions of Missouri; a school's zone comes from its county (data/schools.json, read from MSHSAA)
+let ZONES=null,SCHOOLS=null;
+const normCounty=c=>String(c||'').toLowerCase().replace(/\./g,'').replace(/\s+county$/,'').replace(/\s+/g,' ').trim();
+function zoneOf(s){const c=normCounty(SCHOOLS?.[s]?.county);if(!c)return null;return (ZONES?.zones||[]).find(z=>z.counties.some(k=>normCounty(k)===c))?.name||null}
+function zonesView(){
+  const S=sp(),P=pollList(S).filter(r=>r.elig),all=Object.keys(S.teams||{});
+  const located=all.filter(s=>zoneOf(s)).length;
+  const wk=new Date(DATA?.updated||Date.now()).toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'});
+  if(!located)return `<div class="empty"><b>Zones are almost ready</b>Ranky is looking up where each school is from MSHSAA. This fills in over the next few hourly updates, then each zone gets its own Top 10.</div>`;
+  const zs=(ZONES?.zones||[]);if(!zs.some(z=>z.name===st.zonePick))st.zonePick='';
+  const pick=`<div class="form" style="padding:0 0 4px"><select id="znPick"><option value="">All zones (${zs.length})</option>${zs.map(z=>`<option ${z.name===st.zonePick?'selected':''}>${esc(z.name)}</option>`).join('')}</select></div>`;
+  const cards=zs.filter(z=>!st.zonePick||z.name===st.zonePick).map(z=>{const L=P.filter(r=>zoneOf(r.s)===z.name).slice(0,10),mv=moves(st.sport+':z'+z.name,L);
+    return `<div class="poll"><div class="phead"><span>${esc(z.name)} zone</span><b>Top 10</b><small>${esc(S.name)} · ${esc(wk)}</small></div>${L.length?L.map((r,i)=>pollRow(r,i,mv)).join(''):'<div class="empty" style="padding:18px 16px">No ranked teams here yet.</div>'}</div>`}).join('');
+  return pick+cards+`<p class="note" style="padding:12px 4px 0">Zones follow your map: each school goes in the zone its county is in (county from the school's MSHSAA page). Teams are ordered by the Ranky Poll, and need two games to be ranked. ${located<all.length?`${all.length-located} of ${all.length} schools are still being located and will show up after the next few updates.`:''}</p>`;
+}
 function rankings(){
   const view=st.rview||'power';
-  const top=`<div class="seg">${[['power','Rankings'],['dist','District standings'],['conf','Conference standings']].map(([k,l])=>`<button class="${k===view?'on':''}" data-rview="${k}">${l}</button>`).join('')}</div>`;
+  const top=`<div class="seg">${[['power','Rankings'],['zone','Zones'],['dist','District standings'],['conf','Conference standings']].map(([k,l])=>`<button class="${k===view?'on':''}" data-rview="${k}">${l}</button>`).join('')}</div>`;
+  if(view==='zone')return top+zonesView();
   if(view==='dist')return top+districtsView();
   if(view==='conf')return top+conferencesView();
   return top+powerView();
@@ -604,7 +622,7 @@ function openTeam(s){
   const bg=document.createElement('div');bg.className='sheet-bg';
   const draw=()=>{bg.innerHTML=`<div class="sheet" role="dialog" aria-label="${esc(t.name)}"><div class="th"><button class="x" aria-label="Close">✕</button>
     <div style="color:var(--org);font-weight:700;font-size:13px">${esc(sp().name)} · ${esc(t.year||'')}</div>${logo(s,'lgT')}<h3>${esc(t.name)}${natTag(s)}</h3>
-    <div class="sub">Class ${esc(t.cls??'?')} · District ${esc(t.dist??'?')}</div>
+    <div class="sub">Class ${esc(t.cls??'?')} · District ${esc(t.dist??'?')}${zoneOf(s)?' · '+esc(zoneOf(s))+' zone':''}</div>
     <div class="stats"><div><b>${recOf(s,r)}</b><span>Record</span></div><div><b>${r.rank?'#'+r.rank:'—'}</b><span>Ranky</span></div><div><b>${r.gp?(r.pts>0?'+':'')+r.pts.toFixed(1):'—'}</b><span>Rating</span></div><div><b>${r.gp?Math.round((r.pf-r.pa)/r.gp):'—'}</b><span>Avg margin</span></div></div>
     <button class="fbtn ${isF(s)?'on':''}" id="fb">${isF(s)?'★ Following':'☆ Follow'}</button>
     <button class="fbtn on" id="nb" style="margin-top:8px">${isNat(s)?'Remove from national rankings':'Mark as nationally ranked'}</button></div>
@@ -689,6 +707,7 @@ function bind(){
   document.querySelectorAll('[data-goday]').forEach(b=>b.onclick=()=>{st.day=b.dataset.goday;keepDay();render();window.scrollTo(0,0)});
   document.querySelectorAll('[data-delmine]').forEach(b=>b.onclick=async()=>{const d=localDB();d.reports=d.reports.filter(r=>String(r.id)!==b.dataset.delmine);saveLocal(d);COMM.loaded[st.sport]=false;await loadCommunity(st.sport,true);render()});
   document.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{st.cls=b.dataset.cls;render()});
+  const zp=$('#znPick');if(zp)zp.onchange=()=>{st.zonePick=zp.value;render()};
   document.querySelectorAll('[data-pview]').forEach(b=>b.onclick=()=>{st.pview=b.dataset.pview;st.myEdit=false;render();window.scrollTo(0,0)});
   bindMyPoll();
   document.querySelectorAll('.prow[data-team]').forEach(e=>e.onclick=()=>openTeam(e.dataset.team));

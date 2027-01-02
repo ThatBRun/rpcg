@@ -190,6 +190,9 @@ await mkdir(dirname(OUT), { recursive: true });
 await writeFile(STATE, JSON.stringify(state));
 console.log(`\n${pages} pages, ${failures} failed`);
 
+// school locations for zones (city + county from each school's MSHSAA page, only ones not saved yet)
+try { await import('./schools.mjs'); } catch (e) { console.warn('School locations skipped:', e.message); }
+
 if (!Object.keys(data.sports).length) {
   console.error('Nothing parsed yet. Run with --save-html and check ranky/scraper/debug/.');
   process.exit(failures === pages && pages ? 1 : 0);

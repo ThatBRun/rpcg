@@ -1,0 +1,155 @@
+{
+"note": "Ranky zones, drawn by Brandon; each Missouri county (and St. Louis City) belongs to one zone",
+"zones": [
+{
+"name": "Northwest",
+"counties": [
+"Atchison",
+"Nodaway",
+"Worth",
+"Harrison",
+"Holt",
+"Andrew",
+"Gentry",
+"DeKalb",
+"Daviess",
+"Grundy",
+"Buchanan",
+"Clinton",
+"Caldwell",
+"Livingston",
+"Carroll",
+"Mercer"
+]
+},
+{
+"name": "Northeast",
+"counties": [
+"Putnam",
+"Schuyler",
+"Scotland",
+"Clark",
+"Sullivan",
+"Adair",
+"Knox",
+"Lewis",
+"Linn",
+"Macon",
+"Shelby",
+"Marion",
+"Chariton",
+"Randolph",
+"Monroe",
+"Ralls",
+"Pike",
+"Audrain"
+]
+},
+{
+"name": "Kansas City",
+"counties": [
+"Platte",
+"Clay",
+"Ray",
+"Jackson",
+"Lafayette",
+"Cass",
+"Johnson",
+"Bates",
+"Henry",
+"St. Clair"
+]
+},
+{
+"name": "Columbia",
+"counties": [
+"Saline",
+"Pettis",
+"Benton",
+"Cooper",
+"Morgan",
+"Howard",
+"Boone",
+"Moniteau",
+"Miller",
+"Camden",
+"Cole",
+"Callaway",
+"Osage",
+"Maries",
+"Gasconade",
+"Montgomery"
+]
+},
+{
+"name": "St. Louis",
+"counties": [
+"St. Louis",
+"St. Louis City",
+"St. Charles",
+"Jefferson",
+"Franklin",
+"Warren",
+"Lincoln"
+]
+},
+{
+"name": "Southwest",
+"counties": [
+"Vernon",
+"Cedar",
+"Hickory",
+"Polk",
+"Dallas",
+"Laclede",
+"Barton",
+"Dade",
+"Greene",
+"Webster",
+"Wright",
+"Jasper",
+"Lawrence",
+"Christian",
+"Douglas",
+"Newton",
+"Barry",
+"Stone",
+"Taney",
+"Ozark",
+"McDonald"
+]
+},
+{
+"name": "Southeast",
+"counties": [
+"Pulaski",
+"Phelps",
+"Crawford",
+"Washington",
+"Ste. Genevieve",
+"Texas",
+"Dent",
+"Iron",
+"St. Francois",
+"Perry",
+"Shannon",
+"Reynolds",
+"Madison",
+"Bollinger",
+"Cape Girardeau",
+"Howell",
+"Oregon",
+"Carter",
+"Wayne",
+"Ripley",
+"Butler",
+"Stoddard",
+"Scott",
+"Mississippi",
+"New Madrid",
+"Dunklin",
+"Pemiscot"
+]
+}
+]
+}
